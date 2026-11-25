@@ -9,6 +9,7 @@ const BASE = "/api/LC_ThanhPham";
 export interface DanhMucTieuHaoDto {
   id: number;
   ten: string;
+  scope?: number | null;
   nhomId?: number | null;
   tenNhom?: string | null;
   donVi?: string | null;
@@ -33,8 +34,9 @@ const toNumberOrNull = (v: string | number | null | undefined): number | null =>
 };
 
 export const LcTieuHaoApi = {
-  getDanhMuc: async (): Promise<DanhMucTieuHaoDto[]> =>
-    ((await apiService.get(`${BASE}/danh-muc-tieu-hao`)) as DanhMucTieuHaoDto[]) ?? [],
+  /** scope: 1 = TP1, 2 = TP2 — lọc hạng mục dùng-chung + hạng mục riêng của đúng scope đó */
+  getDanhMuc: async (scope: number): Promise<DanhMucTieuHaoDto[]> =>
+    ((await apiService.get(`${BASE}/danh-muc-tieu-hao`, { params: { scope } })) as DanhMucTieuHaoDto[]) ?? [],
 
   /** scope: 1 = TP1, 2 = TP2 (xem thanhPhamToScope) */
   getByPhieu: async (phieuId: string, scope: number): Promise<TieuHaoRow[]> => {
@@ -52,7 +54,8 @@ export const LcTieuHaoApi = {
     }));
   },
 
-  /** Thay toàn bộ tiêu hao của phiếu + scope. Chỉ gửi các dòng đã nhập ít nhất 1 số liệu. */
+  /** Thay toàn bộ tiêu hao của phiếu + scope. Chỉ gửi các dòng đã nhập ít nhất 1 số liệu.
+   * luyKe/tieuHaoTrenTan KHÔNG gửi — backend tự tính (CALCULATED), xem getByPhieu. */
   save: async (phieuId: string, scope: number, rows: TieuHaoRow[]): Promise<void> => {
     const items = rows
       .map((r) => ({
@@ -61,8 +64,6 @@ export const LcTieuHaoApi = {
         chiSoCuoiCa: toNumberOrNull(r.chiSoCuoiCa),
         trongCa: toNumberOrNull(r.trongCa),
         tongNhaMay: toNumberOrNull(r.tongNhaMay),
-        luyKe: toNumberOrNull(r.luyKe),
-        tieuHaoTrenTan: toNumberOrNull(r.tieuHaoTrenTan),
       }))
       .filter((x) => Object.entries(x).some(([k, v]) => k !== "hangMucId" && v !== null));
     await apiService.put(`${BASE}/tieu-hao`, items, { params: { phieuId, scope } });

@@ -7,6 +7,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Pagination,
   Popconfirm,
   Row,
   Select,
@@ -16,7 +17,7 @@ import {
   Typography,
   message,
 } from "antd";
-import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import { LcXuatCapDanhMucApi } from "../../../services/LcXuatCapDanhMucApi";
 import type {
@@ -27,7 +28,9 @@ import type {
   LcXuatCapCumOption,
   LcXuatCapLoaiOption,
 } from "../../../models/LcXuatCapDanhMucModel";
+import { CHE_DO_SAN_LUONG_OPTIONS, NHOM_BAO_CAO_OPTIONS } from "../../../models/LcXuatCapDanhMucModel";
 import { ThanhPhamEnum } from "../../../models/LcDanhMucModel";
+import { CheDoSanLuongEnum } from "../../../models/LcDanhMucModel";
 import { LcSanLuongCocApi, type LcCumSanXuat } from "../../../services/LcSanLuongCocApi";
 
 const getErrMsg = (err: unknown, fallback: string): string =>
@@ -50,6 +53,7 @@ const getErrMsg = (err: unknown, fallback: string): string =>
  */
 const QuanLyLcXuatCapDanhMuc = () => {
   const [cumForm] = Form.useForm();
+  const [nhomForm] = Form.useForm();
   const [chiTietForm] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [cums, setCums] = useState<LcXuatCapDanhMucCum[]>([]);
@@ -58,21 +62,44 @@ const QuanLyLcXuatCapDanhMuc = () => {
   const [loaiCocOptions, setLoaiCocOptions] = useState<LcXuatCapLoaiOption[]>([]);
   const [loaiNhanOptions, setLoaiNhanOptions] = useState<LcXuatCapLoaiOption[]>([]);
   const [cumSanXuatList, setCumSanXuatList] = useState<LcCumSanXuat[]>([]);
+  const [nhomOptions, setNhomOptions] = useState<{ id: number; scope: number; ma: string; ten: string }[]>([]);
   const [scopeFilter, setScopeFilter] = useState<number>(ThanhPhamEnum.TP1);
+  const [cumFilter, setCumFilter] = useState<number | null>(null);
+  const [loaiCocFilter, setLoaiCocFilter] = useState<number | null>(null);
+  const [cheDoFilter, setCheDoFilter] = useState<string | null>(null);
+  const [nhomBaoCaoFilter, setNhomBaoCaoFilter] = useState<string | null>(null);
+  const [tenCanSearch, setTenCanSearch] = useState("");
+  const [noiNhanSearch, setNoiNhanSearch] = useState("");
+  const [nhomTongHopSearch, setNhomTongHopSearch] = useState("");
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
+  const modalCheDoSanLuong = Form.useWatch("cheDoSanLuong", cumForm);
 
   const [cumModalOpen, setCumModalOpen] = useState(false);
   const [cumModalLoading, setCumModalLoading] = useState(false);
   const [editingCum, setEditingCum] = useState<LcXuatCapDanhMucCum | null>(null);
+  const [nhomModalOpen, setNhomModalOpen] = useState(false);
 
   const [chiTietModalCum, setChiTietModalCum] = useState<LcXuatCapDanhMucCum | null>(null);
   const [chiTietModalLoading, setChiTietModalLoading] = useState(false);
   const [editingChiTiet, setEditingChiTiet] = useState<LcXuatCapDanhMucChiTiet | null>(null);
 
-  const fetchData = async (scope: number = scopeFilter) => {
+  const fetchData = async (page = pagination.current, pageSize = pagination.pageSize) => {
     setLoading(true);
     try {
-      const res = await LcXuatCapDanhMucApi.searchCum(scope);
-      setCums(res);
+      const res = await LcXuatCapDanhMucApi.searchCumPaged({
+        scope: scopeFilter,
+        idCum: cumFilter ?? undefined,
+        idLoaiCoc: loaiCocFilter ?? undefined,
+        cheDoSanLuong: cheDoFilter ?? undefined,
+        nhomBaoCao: nhomBaoCaoFilter ?? undefined,
+        tenCan: tenCanSearch.trim() || undefined,
+        noiNhan: noiNhanSearch.trim() || undefined,
+        nhomTongHop: nhomTongHopSearch.trim() || undefined,
+        page,
+        pageSize,
+      });
+      setCums(res.data);
+      setPagination({ current: res.page, pageSize: res.pageSize, total: res.totalRecords });
     } catch (err) {
       console.error("Failed to load LC_XuatCapDanhMucCum:", err);
       message.error("Không thể tải danh mục Nơi nhận");
@@ -82,7 +109,7 @@ const QuanLyLcXuatCapDanhMuc = () => {
   };
 
   useEffect(() => {
-    fetchData(scopeFilter);
+    fetchData(1, 20);
     LcXuatCapDanhMucApi.getPhongBanOptions().then(setPhongBanOptions).catch((err) => console.error("Không thể tải danh sách Phòng ban:", err));
     LcXuatCapDanhMucApi.getLoaiCocOptions().then(setLoaiCocOptions).catch((err) => console.error("Không thể tải danh sách Loại cốc:", err));
     LcXuatCapDanhMucApi.getLoaiNhanOptions().then(setLoaiNhanOptions).catch((err) => console.error("Không thể tải danh sách Loại nhận:", err));
@@ -92,12 +119,8 @@ const QuanLyLcXuatCapDanhMuc = () => {
 
   useEffect(() => {
     LcXuatCapDanhMucApi.getCumOptions(scopeFilter).then(setCumOptions).catch((err) => console.error("Không thể tải danh sách Cụm:", err));
+    LcXuatCapDanhMucApi.getNhomTongHopOptions(scopeFilter).then(setNhomOptions).catch((err) => console.error(err));
   }, [scopeFilter]);
-
-  const handleFilterScope = (value: number) => {
-    setScopeFilter(value);
-    fetchData(value);
-  };
 
   const phongBanOptionItems = useMemo(
     () => phongBanOptions.map((p) => ({ value: p.idPhongBan, label: p.tenNgan || p.tenPhongBan || `#${p.idPhongBan}` })),
@@ -111,6 +134,7 @@ const QuanLyLcXuatCapDanhMuc = () => {
     () => cumSanXuatList.filter((c) => c.scope === scopeFilter).map((c) => ({ value: c.id, label: c.ten })),
     [cumSanXuatList, scopeFilter]
   );
+  const nhomOptionItems = useMemo(() => nhomOptions.map((n) => ({ value: n.ma, label: `${n.ten} (${n.ma})` })), [nhomOptions]);
 
   // Nhóm theo Cụm THẬT (tầng ngoài cùng đúng layout Excel — xem §10/§11), giữ thứ tự ThuTu của Nơi nhận.
   const groupsByCum = useMemo(() => {
@@ -126,7 +150,11 @@ const QuanLyLcXuatCapDanhMuc = () => {
   const openCreateCum = () => {
     setEditingCum(null);
     cumForm.resetFields();
-    cumForm.setFieldsValue({ scope: scopeFilter, thuTu: (cums.length || 0) + 1 });
+    cumForm.setFieldsValue({
+      scope: scopeFilter,
+      thuTu: (cums.length || 0) + 1,
+      cheDoSanLuong: CheDoSanLuongEnum.CHUA_CAU_HINH,
+    });
     setCumModalOpen(true);
   };
 
@@ -140,8 +168,10 @@ const QuanLyLcXuatCapDanhMuc = () => {
       noiNhan: cum.noiNhan,
       idLoaiCoc: cum.idLoaiCoc,
       nhomTongHop: cum.nhomTongHop,
+      nhomBaoCao: cum.nhomBaoCao ?? "KHONG_TONG_HOP",
       idPhongBan: cum.idPhongBan ?? undefined,
       idCumSanXuat: cum.idCumSanXuat ?? null,
+      cheDoSanLuong: cum.cheDoSanLuong ?? CheDoSanLuongEnum.CHUA_CAU_HINH,
     });
     setCumModalOpen(true);
   };
@@ -150,6 +180,30 @@ const QuanLyLcXuatCapDanhMuc = () => {
     setCumModalOpen(false);
     cumForm.resetFields();
     setEditingCum(null);
+  };
+
+  const handleCreateNhom = async () => {
+    try {
+      const values = await nhomForm.validateFields();
+      await LcXuatCapDanhMucApi.createNhomTongHop({ scope: scopeFilter, ma: values.ma.trim(), ten: values.ten.trim() });
+      setNhomOptions(await LcXuatCapDanhMucApi.getNhomTongHopOptions(scopeFilter));
+      cumForm.setFieldValue("nhomTongHop", values.ma.trim());
+      nhomForm.resetFields();
+      message.success("Đã thêm nhóm chi tiết");
+    } catch (err) {
+      if (typeof err === "object" && err !== null && "errorFields" in err) return;
+      message.error(getErrMsg(err, "Không thể thêm nhóm"));
+    }
+  };
+
+  const handleDeleteNhom = async (id: number) => {
+    try {
+      await LcXuatCapDanhMucApi.deleteNhomTongHop(id);
+      setNhomOptions(await LcXuatCapDanhMucApi.getNhomTongHopOptions(scopeFilter));
+      message.success("Đã xóa nhóm chi tiết");
+    } catch (err) {
+      message.error(getErrMsg(err, "Không thể xóa nhóm đang được sử dụng"));
+    }
   };
 
   const handleSaveCum = async () => {
@@ -163,8 +217,10 @@ const QuanLyLcXuatCapDanhMuc = () => {
         noiNhan: values.noiNhan.trim(),
         idLoaiCoc: values.idLoaiCoc,
         nhomTongHop: values.nhomTongHop.trim(),
+        nhomBaoCao: values.nhomBaoCao ?? "KHONG_TONG_HOP",
         idPhongBan: values.idPhongBan ?? null,
-        idCumSanXuat: values.idCumSanXuat ?? null,
+        cheDoSanLuong: values.cheDoSanLuong,
+        idCumSanXuat: values.cheDoSanLuong === CheDoSanLuongEnum.THEO_CUM ? values.idCumSanXuat : null,
       };
       setCumModalLoading(true);
       if (editingCum) {
@@ -282,14 +338,38 @@ const QuanLyLcXuatCapDanhMuc = () => {
         }
         style={{ marginBottom: 16 }}
       >
-        <Row gutter={16}>
+        <Row gutter={[12, 12]}>
           <Col xs={24} md={6}>
-            <Select style={{ width: "100%" }} value={scopeFilter} onChange={handleFilterScope}>
+            <Select style={{ width: "100%" }} value={scopeFilter} onChange={(value) => { setScopeFilter(value); setCumFilter(null); }}>
               <Select.Option value={ThanhPhamEnum.TP1}>TP1</Select.Option>
               <Select.Option value={ThanhPhamEnum.TP2}>TP2</Select.Option>
             </Select>
           </Col>
-          <Col>
+          <Col xs={24} md={6}>
+            <Select allowClear showSearch optionFilterProp="label" placeholder="Tất cả cụm" style={{ width: "100%" }} value={cumFilter ?? undefined} options={cumOptionItems} onChange={(v) => setCumFilter(v ?? null)} />
+          </Col>
+          <Col xs={24} md={6}>
+            <Select allowClear showSearch optionFilterProp="label" placeholder="Tất cả loại cốc" style={{ width: "100%" }} value={loaiCocFilter ?? undefined} options={loaiCocOptionItems} onChange={(v) => setLoaiCocFilter(v ?? null)} />
+          </Col>
+          <Col xs={24} md={6}>
+            <Select allowClear placeholder="Tất cả chế độ sản lượng" style={{ width: "100%" }} value={cheDoFilter ?? undefined} options={CHE_DO_SAN_LUONG_OPTIONS} onChange={(v) => setCheDoFilter(v ?? null)} />
+          </Col>
+          <Col xs={24} md={6}>
+            <Select allowClear placeholder="Tất cả nhóm báo cáo" style={{ width: "100%" }} value={nhomBaoCaoFilter ?? undefined} options={NHOM_BAO_CAO_OPTIONS} onChange={(v) => setNhomBaoCaoFilter(v ?? null)} />
+          </Col>
+          <Col xs={24} md={6}>
+            <Input allowClear placeholder="Tìm theo tên cân" value={tenCanSearch} onChange={(e) => setTenCanSearch(e.target.value)} />
+          </Col>
+          <Col xs={24} md={6}>
+            <Input allowClear placeholder="Tìm theo nơi nhận" value={noiNhanSearch} onChange={(e) => setNoiNhanSearch(e.target.value)} />
+          </Col>
+          <Col xs={24} md={6}>
+            <Input allowClear placeholder="Tìm theo nhóm chi tiết" value={nhomTongHopSearch} onChange={(e) => setNhomTongHopSearch(e.target.value)} />
+          </Col>
+          <Col xs={24} md={6}>
+            <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchData(1, pagination.pageSize)} style={{ marginRight: 8 }}>
+              Tìm kiếm
+            </Button>
             <Button icon={<ReloadOutlined />} onClick={() => fetchData()}>
               Tải lại
             </Button>
@@ -297,9 +377,9 @@ const QuanLyLcXuatCapDanhMuc = () => {
         </Row>
       </Card>
 
-      {cums.length === 0 && !loading && <Empty description="Chưa có Nơi nhận nào cho Thành phẩm này" />}
+      {groupsByCum.length === 0 && !loading && <Empty description={cums.length === 0 ? "Chưa có Nơi nhận nào cho Thành phẩm này" : "Không tìm thấy Nơi nhận phù hợp"} />}
 
-      <Space direction="vertical" style={{ width: "100%" }} size={16}>
+      {groupsByCum.length > 0 && <Space direction="vertical" style={{ width: "100%" }} size={16}>
         {groupsByCum.map((grp) => (
           <Card key={grp.maCum} size="small" title={<Tag color="purple">{grp.tenCumThat}</Tag>}>
             <Space direction="vertical" style={{ width: "100%" }} size={12}>
@@ -319,10 +399,12 @@ const QuanLyLcXuatCapDanhMuc = () => {
                   extra={
                     <Space>
                       <Typography.Text type="secondary">
-                        {cum.tenLoaiCoc} · Nhóm: {cum.nhomTongHop}
+                        {cum.tenLoaiCoc} · Nhóm chi tiết: {cum.nhomTongHop} · Nhóm báo cáo: {NHOM_BAO_CAO_OPTIONS.find((x) => x.value === cum.nhomBaoCao)?.label ?? "Chưa phân nhóm"}
                       </Typography.Text>
-                      <Tag color={cum.idCumSanXuat != null ? "gold" : "default"}>
-                        {cum.idCumSanXuat != null ? cumSanXuatTenById.get(cum.idCumSanXuat) ?? cum.idCumSanXuat : "Dùng chung"}
+                      <Tag color={cum.cheDoSanLuong === CheDoSanLuongEnum.CHUA_CAU_HINH ? "red" : cum.cheDoSanLuong === CheDoSanLuongEnum.KHONG_TINH ? "default" : "blue"}>
+                        {cum.cheDoSanLuong === CheDoSanLuongEnum.THEO_CUM && cum.idCumSanXuat != null
+                          ? `${cumSanXuatTenById.get(cum.idCumSanXuat) ?? cum.idCumSanXuat}`
+                          : CHE_DO_SAN_LUONG_OPTIONS.find((o) => o.value === cum.cheDoSanLuong)?.label ?? "Chưa cấu hình"}
                       </Tag>
                       <Button size="small" icon={<EditOutlined />} onClick={() => openEditCum(cum)}>
                         Sửa
@@ -346,7 +428,18 @@ const QuanLyLcXuatCapDanhMuc = () => {
             </Space>
           </Card>
         ))}
-      </Space>
+      </Space>}
+      {pagination.total > 0 && (
+        <Pagination
+          style={{ marginTop: 16, textAlign: "right" }}
+          current={pagination.current}
+          pageSize={pagination.pageSize}
+          total={pagination.total}
+          showSizeChanger
+          showTotal={(total) => `Tổng ${total} Nơi nhận`}
+          onChange={(page, pageSize) => fetchData(page, pageSize)}
+        />
+      )}
 
       <Modal
         title={editingCum ? "Cập nhật Nơi nhận" : "Thêm Nơi nhận"}
@@ -357,7 +450,7 @@ const QuanLyLcXuatCapDanhMuc = () => {
         destroyOnClose
         width={560}
       >
-        <Form layout="vertical" form={cumForm}>
+      <Form layout="vertical" form={cumForm}>
           <Row gutter={12}>
             <Col span={12}>
               <Form.Item name="scope" label="Thành phẩm" rules={[{ required: true, message: "Vui lòng chọn thành phẩm" }]}>
@@ -399,21 +492,45 @@ const QuanLyLcXuatCapDanhMuc = () => {
           <Form.Item name="idPhongBan" label="Phòng ban nhận (tham khảo, không bắt buộc)">
             <Select allowClear showSearch placeholder="Chưa gán" options={phongBanOptionItems} optionFilterProp="label" />
           </Form.Item>
-          <Form.Item
-            name="idCumSanXuat"
-            label="Cụm sản xuất"
-            tooltip="Dùng cho tab Sản lượng cốc — để trống nếu Nơi nhận này dùng chung cho cả 2 cụm."
-          >
-            <Select allowClear placeholder="Dùng chung 2 cụm" options={cumSanXuatOptionItems} />
+          <Form.Item name="cheDoSanLuong" label="Tính vào Sản lượng cốc" rules={[{ required: true, message: "Vui lòng chọn chế độ" }]}>
+            <Select options={CHE_DO_SAN_LUONG_OPTIONS} />
           </Form.Item>
+          {modalCheDoSanLuong === CheDoSanLuongEnum.THEO_CUM && (
+            <Form.Item name="idCumSanXuat" label="Cụm sản xuất" rules={[{ required: true, message: "Vui lòng chọn cụm" }]}>
+              <Select options={cumSanXuatOptionItems} placeholder="Chọn cụm" />
+            </Form.Item>
+          )}
           <Form.Item
             name="nhomTongHop"
-            label="Nhóm tổng hợp (Trong ca/Lũy kế)"
-            rules={[{ required: true, message: "Vui lòng nhập nhóm tổng hợp" }]}
-            extra="Các Nơi nhận cùng tên nhóm sẽ gộp chung 1 giá trị Trong ca/Lũy kế (giống ô merge trên Excel gốc)."
+            label="Nhóm chi tiết (ô gộp Trong ca/Lũy kế)"
+            rules={[{ required: true, message: "Vui lòng chọn nhóm chi tiết" }]}
+            extra="Các dòng cùng nhóm dùng chung Trong ca/Lũy kế theo ô gộp Excel."
           >
-            <Input placeholder="VD: C1-BTC817-LG1CDQ" />
+            <Select options={nhomOptionItems} placeholder="Chọn nhóm chi tiết" />
           </Form.Item>
+          <Button size="small" icon={<PlusOutlined />} onClick={() => setNhomModalOpen(true)}>Quản lý nhóm chi tiết</Button>
+          <Form.Item name="nhomBaoCao" label="Nhóm tổng hợp báo cáo" extra="Dùng để tính các dòng tổng hợp TP1 (NMLG1, kho/xả bãi, NMLG2, xuất bán). Không ảnh hưởng nhóm ô gộp chi tiết.">
+            <Select options={NHOM_BAO_CAO_OPTIONS} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal title="Quản lý nhóm chi tiết" open={nhomModalOpen} onCancel={() => setNhomModalOpen(false)} footer={null} destroyOnClose>
+        <Typography.Paragraph type="secondary">Nhóm chỉ xóa được khi chưa được Nơi nhận nào sử dụng.</Typography.Paragraph>
+        <Space direction="vertical" style={{ width: "100%" }}>
+          {nhomOptions.map((n) => (
+            <Space key={n.id} style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>{n.ten} <Typography.Text type="secondary">({n.ma})</Typography.Text></span>
+              <Popconfirm title="Xóa nhóm này?" onConfirm={() => handleDeleteNhom(n.id)} okText="Xóa" cancelText="Hủy">
+                <Button size="small" danger icon={<DeleteOutlined />} />
+              </Popconfirm>
+            </Space>
+          ))}
+        </Space>
+        <Form form={nhomForm} layout="vertical" style={{ marginTop: 16 }} onFinish={handleCreateNhom}>
+          <Form.Item name="ma" label="Mã nhóm" rules={[{ required: true, message: "Nhập mã nhóm" }]}><Input maxLength={60} /></Form.Item>
+          <Form.Item name="ten" label="Tên hiển thị" rules={[{ required: true, message: "Nhập tên nhóm" }]}><Input maxLength={100} /></Form.Item>
+          <Button type="primary" htmlType="submit">Thêm nhóm</Button>
         </Form>
       </Modal>
 

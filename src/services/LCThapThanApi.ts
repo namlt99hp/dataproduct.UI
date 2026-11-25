@@ -7,6 +7,15 @@ export interface BuiCocNoiNhanDto {
   id: number;
   ten: string;
   thuTu?: number | null;
+  ngayTao?: string | null;
+}
+
+export interface BuiCocNoiNhanPagedResult {
+  data: BuiCocNoiNhanDto[];
+  totalRecords: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface BuiCocNoiNhanPayload {
@@ -107,12 +116,14 @@ interface BackendBuiCocNoiNhan {
   id?: number; Id?: number;
   ten?: string; Ten?: string;
   thuTu?: number | null; ThuTu?: number | null;
+  ngayTao?: string | null; NgayTao?: string | null;
 }
 
 const toNoiNhanModel = (x: BackendBuiCocNoiNhan): BuiCocNoiNhanDto => ({
   id: x.id ?? x.Id ?? 0,
   ten: x.ten ?? x.Ten ?? "",
   thuTu: x.thuTu ?? x.ThuTu ?? null,
+  ngayTao: x.ngayTao ?? x.NgayTao ?? null,
 });
 
 interface BackendBuiCocXuat {
@@ -236,6 +247,21 @@ export const LcBuiCocNoiNhanApi = {
   search: async (): Promise<BuiCocNoiNhanDto[]> => {
     const res = (await apiService.get(`${BASE}/bui-coc-noi-nhan`)) as BackendBuiCocNoiNhan[];
     return Array.isArray(res) ? res.map(toNoiNhanModel) : [];
+  },
+  searchPaged: async (params: { searchText?: string; page: number; pageSize: number }): Promise<BuiCocNoiNhanPagedResult> => {
+    const res = (await apiService.get(`${BASE}/bui-coc-noi-nhan/search`, { params })) as {
+      data?: BackendBuiCocNoiNhan[]; Data?: BackendBuiCocNoiNhan[];
+      totalRecords?: number; TotalRecords?: number; page?: number; Page?: number;
+      pageSize?: number; PageSize?: number; totalPages?: number; TotalPages?: number;
+    };
+    const rows = res.data ?? res.Data ?? [];
+    const totalRecords = res.totalRecords ?? res.TotalRecords ?? rows.length;
+    return {
+      data: rows.map(toNoiNhanModel), totalRecords,
+      page: res.page ?? res.Page ?? params.page,
+      pageSize: res.pageSize ?? res.PageSize ?? params.pageSize,
+      totalPages: res.totalPages ?? res.TotalPages ?? Math.ceil(totalRecords / params.pageSize),
+    };
   },
   create: async (payload: BuiCocNoiNhanPayload): Promise<BuiCocNoiNhanDto> => {
     const res = (await apiService.post(`${BASE}/bui-coc-noi-nhan`, payload)) as BackendBuiCocNoiNhan;

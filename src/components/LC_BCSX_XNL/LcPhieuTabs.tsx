@@ -146,6 +146,7 @@ const LcPhieuTabs = ({ thanhPham, editable, tables, onTablesChange, idPhieu, nga
       case "tieuHao":
         children = (
           <TabTieuHao
+            thanhPham={thanhPham}
             editable={editable}
             rows={tables.tieuHao}
             onChange={(rows) => onTablesChange({ tieuHao: rows })}

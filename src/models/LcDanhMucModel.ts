@@ -4,6 +4,14 @@ export const ThanhPhamEnum = {
 } as const;
 export type ThanhPhamEnum = (typeof ThanhPhamEnum)[keyof typeof ThanhPhamEnum];
 
+export interface LcPagedResult<T> {
+  data: T[];
+  totalRecords: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 // ─── LC_Silo ─────────────────────────────────────────────────────────────
 
 export interface LcSilo {
@@ -51,6 +59,13 @@ export const LoaiLieuSiloTonEnum = {
   MM_10_80: "MM_10_80",
   MM_DUOI_10: "MM_DUOI_10",
 } as const;
+export const CheDoSanLuongEnum = {
+  CHUA_CAU_HINH: "CHUA_CAU_HINH",
+  KHONG_TINH: "KHONG_TINH",
+  PHAN_BO: "PHAN_BO",
+  THEO_CUM: "THEO_CUM",
+} as const;
+export type CheDoSanLuong = (typeof CheDoSanLuongEnum)[keyof typeof CheDoSanLuongEnum];
 export type LoaiLieuSiloTonEnum = (typeof LoaiLieuSiloTonEnum)[keyof typeof LoaiLieuSiloTonEnum];
 
 export interface LcSiloTon {
@@ -60,7 +75,8 @@ export interface LcSiloTon {
   loaiLieu: LoaiLieuSiloTonEnum;
   tenNhapLieu: string;
   congThuc: string;
-  /** Cụm SẢN XUẤT (1,2,5/3,4...) — NULL = dùng chung 2 cụm, dùng cho tab Sản lượng cốc. */
+  /** Chế độ đưa silo vào phép tính Sản lượng cốc. */
+  cheDoSanLuong: CheDoSanLuong;
   idCumSanXuat?: number | null;
   ngayTao?: string | null;
 }
@@ -71,6 +87,7 @@ export interface LcSiloTonPayload {
   loaiLieu: LoaiLieuSiloTonEnum;
   tenNhapLieu?: string | null;
   congThuc: string;
+  cheDoSanLuong: CheDoSanLuong;
   idCumSanXuat?: number | null;
 }
 

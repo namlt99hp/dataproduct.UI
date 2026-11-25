@@ -118,7 +118,7 @@ const TabSanLuongCoc = ({
         Dập cốc
       </Divider>
       <div className="overflow-x-auto">
-        <table className="border-collapse text-xs" style={{ minWidth: 760 }}>
+        <table className="border-collapse text-xs" style={{ minWidth: 860 }}>
           <thead>
             <tr className="bg-gray-50">
               <th style={{ width: 130 }} className={th}>Cụm sản xuất</th>
@@ -178,7 +178,7 @@ const TabSanLuongCoc = ({
             Cốc chuyển qua bên X.NL,TP2
           </Divider>
           <div className="overflow-x-auto">
-            <table className="border-collapse text-xs" style={{ width: 620 }}>
+            <table className="border-collapse text-xs" style={{ width: 860 }}>
               <thead>
                 <tr className="bg-gray-50">
                   <th style={{ width: 120 }} className={th}>Nhà sàng</th>
@@ -234,13 +234,8 @@ const TabSanLuongCoc = ({
       <Divider orientation="left" plain>
         Sản lượng cốc
       </Divider>
-      <Typography.Text type="secondary">
-        Tính tự động từ Dập cốc + Cốc tồn silo + Cấp cốc{isTP1 ? " + Cốc chuyển qua X.NL,TP2" : ""} —
-        không nhập tay. Số liệu theo từng cụm chỉ đúng sau khi gán "Cụm sản xuất" cho silo/nơi nhận
-        liên quan (trang quản lý Silo tồn / Nơi nhận Cấp cốc).
-      </Typography.Text>
       <div className="overflow-x-auto" style={{ marginTop: 12 }}>
-        <table className="border-collapse text-xs" style={{ minWidth: 640 }}>
+        <table className="border-collapse text-xs" style={{ minWidth: 840 }}>
           <thead>
             <tr className="bg-gray-50">
               <th style={{ width: 120 }} className={th}>Loại cốc</th>

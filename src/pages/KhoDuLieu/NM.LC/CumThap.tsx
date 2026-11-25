@@ -14,7 +14,7 @@ import {
   Tag,
   message,
 } from "antd";
-import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { LcCumThapApi } from "../../../services/LcDanhMucApi";
@@ -41,13 +41,16 @@ const QuanLyLcCumThap = () => {
   const [modalLoading, setModalLoading] = useState(false);
   const [data, setData] = useState<LcCumThap[]>([]);
   const [scopeFilter, setScopeFilter] = useState<number | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
   const [editingRecord, setEditingRecord] = useState<LcCumThap | null>(null);
 
-  const fetchData = async (scope: number | null = scopeFilter) => {
+  const fetchData = async (page = pagination.current, pageSize = pagination.pageSize) => {
     setLoading(true);
     try {
-      const res = await LcCumThapApi.search(scope ?? undefined);
-      setData(res);
+      const res = await LcCumThapApi.searchPaged({ scope: scopeFilter ?? undefined, searchText: searchText.trim() || undefined, page, pageSize });
+      setData(res.data);
+      setPagination({ current: res.page, pageSize: res.pageSize, total: res.totalRecords });
     } catch (err) {
       console.error("Failed to load LC_CumThap:", err);
       message.error("Không thể tải danh sách Cụm tháp than");
@@ -57,14 +60,9 @@ const QuanLyLcCumThap = () => {
   };
 
   useEffect(() => {
-    fetchData(null);
+    fetchData(1, 20);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleFilterScope = (value: number | null) => {
-    setScopeFilter(value);
-    fetchData(value);
-  };
 
   const openCreateModal = () => {
     setEditingRecord(null);
@@ -182,20 +180,26 @@ const QuanLyLcCumThap = () => {
         }
         style={{ marginBottom: 16 }}
       >
-        <Row gutter={16}>
+        <Row gutter={[12, 12]}>
           <Col xs={24} md={6}>
             <Select
               allowClear
               placeholder="Tất cả thành phẩm"
               style={{ width: "100%" }}
               value={scopeFilter ?? undefined}
-              onChange={(v) => handleFilterScope(v ?? null)}
+              onChange={(v) => setScopeFilter(v ?? null)}
             >
               <Select.Option value={ThanhPhamEnum.TP1}>TP1</Select.Option>
               <Select.Option value={ThanhPhamEnum.TP2}>TP2</Select.Option>
             </Select>
           </Col>
-          <Col>
+          <Col xs={24} md={8}>
+            <Input allowClear placeholder="Tìm theo mã hoặc tên cụm tháp" value={searchText} onChange={(e) => setSearchText(e.target.value)} />
+          </Col>
+          <Col xs={24} md={8}>
+            <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchData(1, pagination.pageSize)} style={{ marginRight: 8 }}>
+              Tìm kiếm
+            </Button>
             <Button icon={<ReloadOutlined />} onClick={() => fetchData()}>
               Tải lại
             </Button>
@@ -204,7 +208,7 @@ const QuanLyLcCumThap = () => {
       </Card>
 
       <Card>
-        <Table columns={columns} dataSource={data} loading={loading} rowKey="id" pagination={false} />
+        <Table columns={columns} dataSource={data} loading={loading} rowKey="id" pagination={{ ...pagination, showSizeChanger: true, showTotal: (total) => `Tổng ${total} bản ghi` }} onChange={(pager) => fetchData(pager.current ?? 1, pager.pageSize ?? pagination.pageSize)} />
       </Card>
 
       <Modal

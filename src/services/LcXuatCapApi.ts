@@ -27,12 +27,16 @@ interface BackendSlot {
   chiTietLo?: string | null; ChiTietLo?: string | null;
   loaiCoc?: string; LoaiCoc?: string;
   nhomTongHop?: string; NhomTongHop?: string;
+  nhomBaoCao?: string; NhomBaoCao?: string;
+  nhomBaoCaoTrongCa?: number | null; NhomBaoCaoTrongCa?: number | null;
+  nhomBaoCaoLuyKe?: number | null; NhomBaoCaoLuyKe?: number | null;
   idPhongBan?: number | null; IdPhongBan?: number | null;
   tenPhongBan?: string | null; TenPhongBan?: string | null;
   idDanhMucCum?: number | null; IdDanhMucCum?: number | null;
   idCum?: number | null; IdCum?: number | null;
   maCum?: string | null; MaCum?: string | null;
   tenCum?: string | null; TenCum?: string | null;
+  idLoaiCoc?: number | null; IdLoaiCoc?: number | null;
   idLoaiNhan?: number | null; IdLoaiNhan?: number | null;
   tenLoaiNhan?: string | null; TenLoaiNhan?: string | null;
   khoiLuongAm?: number | null; KhoiLuongAm?: number | null;
@@ -84,12 +88,16 @@ const toSlot = (x: BackendSlot): XuatCapSlot => ({
   chiTietLo: x.chiTietLo ?? x.ChiTietLo ?? null,
   loaiCoc: x.loaiCoc ?? x.LoaiCoc ?? "",
   nhomTongHop: x.nhomTongHop ?? x.NhomTongHop ?? "",
+  nhomBaoCao: x.nhomBaoCao ?? x.NhomBaoCao ?? "KHONG_TONG_HOP",
+  nhomBaoCaoTrongCa: x.nhomBaoCaoTrongCa ?? x.NhomBaoCaoTrongCa ?? null,
+  nhomBaoCaoLuyKe: x.nhomBaoCaoLuyKe ?? x.NhomBaoCaoLuyKe ?? null,
   idPhongBan: x.idPhongBan ?? x.IdPhongBan ?? null,
   tenPhongBan: x.tenPhongBan ?? x.TenPhongBan ?? null,
   idDanhMucCum: x.idDanhMucCum ?? x.IdDanhMucCum ?? null,
   idCum: x.idCum ?? x.IdCum ?? null,
   maCum: x.maCum ?? x.MaCum ?? null,
   tenCum: x.tenCum ?? x.TenCum ?? null,
+  idLoaiCoc: x.idLoaiCoc ?? x.IdLoaiCoc ?? null,
   idLoaiNhan: x.idLoaiNhan ?? x.IdLoaiNhan ?? null,
   tenLoaiNhan: x.tenLoaiNhan ?? x.TenLoaiNhan ?? null,
   khoiLuongAm: x.khoiLuongAm ?? x.KhoiLuongAm ?? null,
@@ -170,6 +178,39 @@ export const LcXuatCapApi = {
    *  liền trước (không gửi dữ liệu đang nhập ở FE lên, không đổi Khối lượng ẩm/Độ ẩm/Tỷ khối). */
   refreshTuCaTruoc: async (idPhieu: string): Promise<XuatCapSlot[]> => {
     const res = (await apiService.post(`/api/LC_XuatCap/by-phieu/${idPhieu}/lam-moi`, {})) as BackendSlot[];
+    return Array.isArray(res) ? res.map(toSlot) : [];
+  },
+
+  /** Right-click "Xóa" — bỏ 1 Chi tiết / cả Nơi nhận / cả khối Loại cốc khỏi layout của RIÊNG
+   *  phiếu này (không đụng phiếu khác). Chặn nếu slot đã có dữ liệu thật. */
+  removeChiTietFromLayout: async (idPhieu: string, idDanhMucChiTiet: number): Promise<XuatCapSlot[]> => {
+    const res = (await apiService.delete(`/api/LC_XuatCap/by-phieu/${idPhieu}/layout/chitiet/${idDanhMucChiTiet}`)) as BackendSlot[];
+    return Array.isArray(res) ? res.map(toSlot) : [];
+  },
+
+  removeNoiNhanFromLayout: async (idPhieu: string, idNoiNhan: number): Promise<XuatCapSlot[]> => {
+    const res = (await apiService.delete(`/api/LC_XuatCap/by-phieu/${idPhieu}/layout/noinhan/${idNoiNhan}`)) as BackendSlot[];
+    return Array.isArray(res) ? res.map(toSlot) : [];
+  },
+
+  removeLoaiCocFromLayout: async (idPhieu: string, idCum: number, idLoaiCoc: number): Promise<XuatCapSlot[]> => {
+    const res = (await apiService.delete(
+      `/api/LC_XuatCap/by-phieu/${idPhieu}/layout/loaicoc?idCum=${idCum}&idLoaiCoc=${idLoaiCoc}`
+    )) as BackendSlot[];
+    return Array.isArray(res) ? res.map(toSlot) : [];
+  },
+
+  /** Right-click "Thêm con" — thêm 1 Chi tiết ĐÃ CÓ trong danh mục (vừa tạo qua
+   *  LcXuatCapDanhMucApi.createChiTiet) vào layout của riêng phiếu này. */
+  addChiTietToLayout: async (idPhieu: string, idDanhMucChiTiet: number): Promise<XuatCapSlot[]> => {
+    const res = (await apiService.post(`/api/LC_XuatCap/by-phieu/${idPhieu}/layout/chitiet/${idDanhMucChiTiet}`, {})) as BackendSlot[];
+    return Array.isArray(res) ? res.map(toSlot) : [];
+  },
+
+  /** Thêm LẠI cả 1 Nơi nhận ĐÃ CÓ trong danh mục (mọi Chi tiết con) vào layout của riêng phiếu
+   *  này — đối xứng với removeNoiNhanFromLayout. */
+  addNoiNhanToLayout: async (idPhieu: string, idNoiNhan: number): Promise<XuatCapSlot[]> => {
+    const res = (await apiService.post(`/api/LC_XuatCap/by-phieu/${idPhieu}/layout/noinhan/${idNoiNhan}`, {})) as BackendSlot[];
     return Array.isArray(res) ? res.map(toSlot) : [];
   },
 };

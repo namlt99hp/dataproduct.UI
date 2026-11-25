@@ -130,7 +130,7 @@ const toCumSanXuat = (x: BackendCumSanXuat): LcCumSanXuat => ({
 
 export const LcSanLuongCocApi = {
   // Danh mục "Cụm sản xuất" (LC_TP_CumSanXuat) — dùng cho Select ở trang quản lý Silo tồn /
-  // Nơi nhận Cấp cốc (gán 1 silo/nơi nhận vào đúng cụm, NULL = dùng chung 2 cụm).
+  // Nơi nhận Cấp cốc; chế độ tham gia sản lượng được cấu hình riêng ở danh mục.
   getCumSanXuat: async (scope?: number | null): Promise<LcCumSanXuat[]> => {
     const params = scope != null ? { scope } : undefined;
     const res = (await apiService.get(`${BASE}/cum-san-xuat`, { params })) as BackendCumSanXuat[];

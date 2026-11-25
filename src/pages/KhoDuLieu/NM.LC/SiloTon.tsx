@@ -14,12 +14,12 @@ import {
   Tag,
   message,
 } from "antd";
-import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { LcSiloTonApi } from "../../../services/LcDanhMucApi";
 import type { LcSiloTon, LcSiloTonPayload } from "../../../models/LcDanhMucModel";
-import { ThanhPhamEnum, LoaiLieuSiloTonEnum } from "../../../models/LcDanhMucModel";
+import { ThanhPhamEnum, LoaiLieuSiloTonEnum, CheDoSanLuongEnum } from "../../../models/LcDanhMucModel";
 import CongThucCalculatorInput from "../../../components/LC_BCSX_XNL/CongThucCalculatorInput";
 import { LcSanLuongCocApi, type LcCumSanXuat } from "../../../services/LcSanLuongCocApi";
 
@@ -42,6 +42,12 @@ const LOAI_LIEU_OPTIONS = [
 ];
 
 const NHAP_LIEU_OPTIONS = ["Chiều cao", "Bánh cốc"].map((v) => ({ value: v }));
+const CHE_DO_OPTIONS = [
+  { value: CheDoSanLuongEnum.CHUA_CAU_HINH, label: "Chưa cấu hình" },
+  { value: CheDoSanLuongEnum.KHONG_TINH, label: "Không tính vào sản lượng" },
+  { value: CheDoSanLuongEnum.PHAN_BO, label: "Phân bổ cho cả hai cụm" },
+  { value: CheDoSanLuongEnum.THEO_CUM, label: "Chỉ tính cho một cụm" },
+];
 
 const QuanLyLcSiloTon = () => {
   const [modalForm] = Form.useForm();
@@ -50,6 +56,10 @@ const QuanLyLcSiloTon = () => {
   const [modalLoading, setModalLoading] = useState(false);
   const [data, setData] = useState<LcSiloTon[]>([]);
   const [scopeFilter, setScopeFilter] = useState<number | null>(null);
+  const [loaiLieuFilter, setLoaiLieuFilter] = useState<string | null>(null);
+  const [cheDoFilter, setCheDoFilter] = useState<string | null>(null);
+  const [textFilter, setTextFilter] = useState("");
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
   const [editingRecord, setEditingRecord] = useState<LcSiloTon | null>(null);
   const [congThucValue, setCongThucValue] = useState("");
   const [cumSanXuatList, setCumSanXuatList] = useState<LcCumSanXuat[]>([]);
@@ -61,17 +71,26 @@ const QuanLyLcSiloTon = () => {
   }, []);
 
   const modalScope = Form.useWatch("scope", modalForm);
+  const modalCheDoSanLuong = Form.useWatch("cheDoSanLuong", modalForm);
 
   const cumSanXuatTenById = useMemo(
     () => new Map(cumSanXuatList.map((c) => [c.id, c.ten])),
     [cumSanXuatList]
   );
 
-  const fetchData = async (scope: number | null = scopeFilter) => {
+  const fetchData = async (page = pagination.current, pageSize = pagination.pageSize) => {
     setLoading(true);
     try {
-      const res = await LcSiloTonApi.search(scope ?? undefined);
-      setData(res);
+      const res = await LcSiloTonApi.searchPaged({
+        scope: scopeFilter ?? undefined,
+        loaiLieu: loaiLieuFilter ?? undefined,
+        cheDoSanLuong: cheDoFilter ?? undefined,
+        searchText: textFilter.trim() || undefined,
+        page,
+        pageSize,
+      });
+      setData(res.data);
+      setPagination({ current: res.page, pageSize: res.pageSize, total: res.totalRecords });
     } catch (err) {
       console.error("Failed to load LC_SiloTon:", err);
       message.error("Không thể tải danh sách Silo tồn");
@@ -81,14 +100,9 @@ const QuanLyLcSiloTon = () => {
   };
 
   useEffect(() => {
-    fetchData(null);
+    fetchData(1, 20);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleFilterScope = (value: number | null) => {
-    setScopeFilter(value);
-    fetchData(value);
-  };
 
   const openCreateModal = () => {
     setEditingRecord(null);
@@ -97,6 +111,7 @@ const QuanLyLcSiloTon = () => {
       scope: scopeFilter ?? ThanhPhamEnum.TP1,
       loaiLieu: LoaiLieuSiloTonEnum.MM_10_80,
       tenNhapLieu: "Chiều cao",
+      cheDoSanLuong: CheDoSanLuongEnum.CHUA_CAU_HINH,
     });
     setCongThucValue("");
     setModalVisible(true);
@@ -110,6 +125,7 @@ const QuanLyLcSiloTon = () => {
       loaiLieu: record.loaiLieu,
       tenNhapLieu: record.tenNhapLieu,
       idCumSanXuat: record.idCumSanXuat ?? null,
+      cheDoSanLuong: record.cheDoSanLuong ?? CheDoSanLuongEnum.CHUA_CAU_HINH,
     });
     setCongThucValue(record.congThuc);
     setModalVisible(true);
@@ -135,7 +151,8 @@ const QuanLyLcSiloTon = () => {
         loaiLieu: values.loaiLieu,
         tenNhapLieu: values.tenNhapLieu?.trim() || "Chiều cao",
         congThuc: congThucValue.trim(),
-        idCumSanXuat: values.idCumSanXuat ?? null,
+        cheDoSanLuong: values.cheDoSanLuong,
+        idCumSanXuat: values.cheDoSanLuong === CheDoSanLuongEnum.THEO_CUM ? values.idCumSanXuat : null,
       };
       setModalLoading(true);
       if (editingRecord) {
@@ -187,11 +204,18 @@ const QuanLyLcSiloTon = () => {
       },
       { title: "Nhập liệu", dataIndex: "tenNhapLieu", key: "tenNhapLieu", width: 110 },
       {
-        title: "Cụm sản xuất",
-        dataIndex: "idCumSanXuat",
-        key: "idCumSanXuat",
-        width: 120,
-        render: (v: number | null | undefined) => (v != null ? cumSanXuatTenById.get(v) ?? v : <Tag>Dùng chung</Tag>),
+        title: "Tính sản lượng",
+        dataIndex: "cheDoSanLuong",
+        key: "cheDoSanLuong",
+        width: 200,
+        render: (mode: string, record: LcSiloTon) => {
+          const label = CHE_DO_OPTIONS.find((o) => o.value === mode)?.label ?? "Chưa cấu hình";
+          return <Tag color={mode === CheDoSanLuongEnum.CHUA_CAU_HINH ? "red" : mode === CheDoSanLuongEnum.KHONG_TINH ? "default" : "blue"}>
+            {mode === CheDoSanLuongEnum.THEO_CUM && record.idCumSanXuat != null
+              ? `${label}: ${cumSanXuatTenById.get(record.idCumSanXuat) ?? record.idCumSanXuat}`
+              : label}
+          </Tag>;
+        },
       },
       {
         title: "Công thức",
@@ -240,19 +264,50 @@ const QuanLyLcSiloTon = () => {
         style={{ marginBottom: 16 }}
       >
         <Row gutter={16}>
-          <Col xs={24} md={6}>
+          <Col xs={24} md={5}>
             <Select
               allowClear
               placeholder="Tất cả thành phẩm"
               style={{ width: "100%" }}
               value={scopeFilter ?? undefined}
-              onChange={(v) => handleFilterScope(v ?? null)}
+              onChange={(v) => setScopeFilter(v ?? null)}
             >
               <Select.Option value={ThanhPhamEnum.TP1}>TP1</Select.Option>
               <Select.Option value={ThanhPhamEnum.TP2}>TP2</Select.Option>
             </Select>
           </Col>
-          <Col>
+          <Col xs={24} md={5}>
+            <Select
+              allowClear
+              placeholder="Tất cả loại liệu"
+              style={{ width: "100%" }}
+              value={loaiLieuFilter ?? undefined}
+              options={LOAI_LIEU_OPTIONS}
+              onChange={(value) => setLoaiLieuFilter(value ?? null)}
+            />
+          </Col>
+          <Col xs={24} md={5}>
+            <Select
+              allowClear
+              placeholder="Tất cả chế độ sản lượng"
+              style={{ width: "100%" }}
+              value={cheDoFilter ?? undefined}
+              options={CHE_DO_OPTIONS}
+              onChange={(value) => setCheDoFilter(value ?? null)}
+            />
+          </Col>
+          <Col xs={24} md={5}>
+            <Input
+              allowClear
+              placeholder="Tìm theo tên silo / phụ liệu"
+              value={textFilter}
+              onChange={(event) => setTextFilter(event.target.value)}
+            />
+          </Col>
+          <Col xs={24} md={4}>
+            <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchData(1, pagination.pageSize)} style={{ marginRight: 8 }}>
+              Tìm kiếm
+            </Button>
             <Button icon={<ReloadOutlined />} onClick={() => fetchData()}>
               Tải lại
             </Button>
@@ -261,7 +316,14 @@ const QuanLyLcSiloTon = () => {
       </Card>
 
       <Card>
-        <Table columns={columns} dataSource={data} loading={loading} rowKey="id" pagination={false} />
+        <Table
+          columns={columns}
+          dataSource={data}
+          loading={loading}
+          rowKey="id"
+          pagination={{ ...pagination, showSizeChanger: true, showTotal: (total) => `Tổng ${total} bản ghi` }}
+          onChange={(pager) => fetchData(pager.current ?? 1, pager.pageSize ?? pagination.pageSize)}
+        />
       </Card>
 
       <Modal
@@ -302,19 +364,14 @@ const QuanLyLcSiloTon = () => {
             <AutoComplete options={NHAP_LIEU_OPTIONS} placeholder="Chiều cao" />
           </Form.Item>
 
-          <Form.Item
-            name="idCumSanXuat"
-            label="Cụm sản xuất"
-            tooltip="Dùng cho tab Sản lượng cốc — để trống nếu silo này dùng chung cho cả 2 cụm."
-          >
-            <Select
-              allowClear
-              placeholder="Dùng chung 2 cụm"
-              options={cumSanXuatList
-                .filter((c) => c.scope === modalScope)
-                .map((c) => ({ value: c.id, label: c.ten }))}
-            />
+          <Form.Item name="cheDoSanLuong" label="Tính vào Sản lượng cốc" rules={[{ required: true, message: "Vui lòng chọn chế độ" }]}>
+            <Select options={CHE_DO_OPTIONS} />
           </Form.Item>
+          {modalCheDoSanLuong === CheDoSanLuongEnum.THEO_CUM && (
+            <Form.Item name="idCumSanXuat" label="Cụm sản xuất" rules={[{ required: true, message: "Vui lòng chọn cụm" }]}>
+              <Select options={cumSanXuatList.filter((c) => c.scope === modalScope).map((c) => ({ value: c.id, label: c.ten }))} />
+            </Form.Item>
+          )}
 
           <Form.Item
             label="Công thức tính khối lượng"

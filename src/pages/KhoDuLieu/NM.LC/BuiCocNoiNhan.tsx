@@ -1,6 +1,7 @@
 import { Button, Card, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Space, Table, message } from "antd";
-import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { useMemo, useState, useEffect } from "react";
+import dayjs from "dayjs";
 import { LcBuiCocNoiNhanApi, type BuiCocNoiNhanDto, type BuiCocNoiNhanPayload } from "../../../services/LCThapThanApi";
 
 type ErrorLike = { message?: unknown; Message?: unknown };
@@ -26,13 +27,16 @@ const QuanLyBuiCocNoiNhan = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
   const [data, setData] = useState<BuiCocNoiNhanDto[]>([]);
+  const [searchText, setSearchText] = useState("");
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
   const [editingRecord, setEditingRecord] = useState<BuiCocNoiNhanDto | null>(null);
 
-  const fetchData = async () => {
+  const fetchData = async (page = pagination.current, pageSize = pagination.pageSize) => {
     setLoading(true);
     try {
-      const res = await LcBuiCocNoiNhanApi.search();
-      setData(res);
+      const res = await LcBuiCocNoiNhanApi.searchPaged({ searchText: searchText.trim() || undefined, page, pageSize });
+      setData(res.data);
+      setPagination({ current: res.page, pageSize: res.pageSize, total: res.totalRecords });
     } catch (err) {
       console.error("Failed to load LC_TP_BuiCocNoiNhan:", err);
       message.error("Không thể tải danh sách Nơi nhận bụi cốc");
@@ -104,6 +108,7 @@ const QuanLyBuiCocNoiNhan = () => {
     () => [
       { title: "Tên nơi nhận", dataIndex: "ten", key: "ten" },
       { title: "Thứ tự", dataIndex: "thuTu", key: "thuTu", width: 100, render: (v: number | null) => v ?? "-" },
+      { title: "Ngày tạo", dataIndex: "ngayTao", key: "ngayTao", width: 160, render: (v: string | null) => v ? dayjs(v).format("DD/MM/YYYY HH:mm") : "-" },
       {
         title: "Thao tác",
         key: "actions",
@@ -137,9 +142,15 @@ const QuanLyBuiCocNoiNhan = () => {
         }
         style={{ marginBottom: 16 }}
       >
-        <Row>
-          <Col>
-            <Button icon={<ReloadOutlined />} onClick={fetchData}>
+        <Row gutter={[12, 12]}>
+          <Col xs={24} md={8}>
+            <Input allowClear placeholder="Tìm theo nơi nhận" value={searchText} onChange={(e) => setSearchText(e.target.value)} />
+          </Col>
+          <Col xs={24} md={8}>
+            <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchData(1, pagination.pageSize)} style={{ marginRight: 8 }}>
+              Tìm kiếm
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={() => fetchData()}>
               Tải lại
             </Button>
           </Col>
@@ -147,7 +158,7 @@ const QuanLyBuiCocNoiNhan = () => {
       </Card>
 
       <Card>
-        <Table columns={columns} dataSource={data} loading={loading} rowKey="id" pagination={false} />
+        <Table columns={columns} dataSource={data} loading={loading} rowKey="id" pagination={{ ...pagination, showSizeChanger: true, showTotal: (total) => `Tổng ${total} bản ghi` }} onChange={(pager) => fetchData(pager.current ?? 1, pager.pageSize ?? pagination.pageSize)} />
       </Card>
 
       <Modal

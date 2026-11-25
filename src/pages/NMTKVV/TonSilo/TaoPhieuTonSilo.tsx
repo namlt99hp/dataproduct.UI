@@ -947,13 +947,13 @@ const TaoPhieuTonSilo = () => {
     );
   }, []);
 
-  // doAmText chỉ cho sửa khi: loại NVL có khối lượng (nhap hoặc nhapAuto > 0) VÀ là dòng đầu tiên của NVL
+  // doAmText cho sửa khi: có xuất (xuat/xuatAuto > 0) VÀ là dòng đầu tiên của NVL
   const readonlyCellGetter = useCallback(
     (dataIndex: string, record: any): boolean => {
       if (dataIndex !== "doAmText") return false;
       const hasWeight = (val: any) =>
         val !== "" && val != null && !isNaN(parseFloat(String(val))) && parseFloat(String(val)) !== 0;
-      if (!hasWeight(record.nhap) && !hasWeight(record.nhapAuto)) return true;
+      if (!hasWeight(record.xuat) && !hasWeight(record.xuatAuto)) return true;
       return !firstNvlRowKeySet.has(record.key);
     },
     [firstNvlRowKeySet],

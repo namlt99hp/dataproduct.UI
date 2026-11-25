@@ -14,7 +14,7 @@ import {
   Select,
   Tag,
 } from "antd";
-import { FilePdfOutlined, FilterOutlined } from "@ant-design/icons";
+import { FilePdfOutlined, FilterOutlined, SyncOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import CustomFormItem from "../../../components/CustomFormItem";
@@ -30,6 +30,7 @@ import {
   type ChotPhoiNhapKhoRequest,
   type PhoiNhapKhoListItem,
 } from "../../../services/BMDucCTDApi";
+import { phoiGiaoNhanApi } from "../../../services/BKPhoiThepApi";
 import { getThongTinUser } from "../../../utils/constants/GetThongTinLocalStore";
 import { PhieuActionButtonKeys } from "../../../utils/constants/PhieuActionButtonKeys";
 
@@ -66,6 +67,7 @@ const TaoPhieuPhoiNhapKho = ({ type }: { type?: string }) => {
 
   const [tableData, setTableData] = useState<TableRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [syncLoading, setSyncLoading] = useState(false);
   const [soPhieu, setSoPhieu] = useState("");
   const [selectedRowKeys, setSelectedRowKeys] = useState<
     Array<string | number>
@@ -945,6 +947,27 @@ const TaoPhieuPhoiNhapKho = ({ type }: { type?: string }) => {
       setLoading(false);
     }
   };
+
+  const handleSyncBkMis = async () => {
+    const ngaySXValue = form.getFieldValue("NgaySX");
+    if (!ngaySXValue) {
+      message.warning("Vui lòng chọn Ngày sản xuất trước khi đồng bộ");
+      return;
+    }
+    setSyncLoading(true);
+    try {
+      await phoiGiaoNhanApi.syncBkMis(
+        dayjs(ngaySXValue).format("YYYY-MM-DD"),
+      );
+      message.success("Đồng bộ BKMis thành công");
+      await loadDataFromAPI();
+    } catch {
+      message.error("Đồng bộ BKMis thất bại");
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
   const actionButtons = useMemo(() => {
     const userInfo = getUserInfo();
     const buttons = phieuActionService.getActionButtons({
@@ -1320,6 +1343,13 @@ const TaoPhieuPhoiNhapKho = ({ type }: { type?: string }) => {
                 loading={loading}
               >
                 Tải dữ liệu
+              </Button>
+              <Button
+                icon={<SyncOutlined />}
+                loading={syncLoading}
+                onClick={handleSyncBkMis}
+              >
+                Đồng bộ BKMis
               </Button>
               {idphieu &&
                 (currentTinhTrang === TrangThaiPhieuConst.HoanThanh ||

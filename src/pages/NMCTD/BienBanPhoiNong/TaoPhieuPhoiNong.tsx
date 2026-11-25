@@ -30,6 +30,7 @@ import {
   ArrowRightOutlined,
   DownloadOutlined,
   FilePdfOutlined,
+  SyncOutlined,
 } from "@ant-design/icons";
 import { CtdPhoiNongApi } from "../../../services/CtdPhoiNongApi";
 import { getFileNameFromContentDisposition } from "../../../utils/helpers";
@@ -46,6 +47,7 @@ const TaoPhieuPhoiNong = () => {
 
   const [tableData, setTableData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [syncLoading, setSyncLoading] = useState(false);
   const [soPhieu, setSoPhieu] = useState("");
   const [chuyenData, setChuyenData] = useState<any[]>([]);
   const [partialOpen, setPartialOpen] = useState(false);
@@ -1434,6 +1436,29 @@ const TaoPhieuPhoiNong = () => {
     }
   };
 
+  const handleSyncBkMis = async () => {
+    const ngaySXValue = form.getFieldValue("NgaySX");
+    if (!ngaySXValue) {
+      message.warning("Vui lòng chọn Ngày sản xuất trước khi đồng bộ");
+      return;
+    }
+    setSyncLoading(true);
+    try {
+      await phoiGiaoNhanApi.syncBkMis(dayjs(ngaySXValue).format("YYYY-MM-DD"));
+      message.success("Đồng bộ BKMis thành công");
+      fetchTableData({
+        NgaySX: dayjs(ngaySXValue).format("YYYY-MM-DD"),
+        Ca: form.getFieldValue("ca"),
+        LoaiPhoi: 1,
+        MayDuc: thongtinphieu?.mayDuc,
+      });
+    } catch {
+      message.error("Đồng bộ BKMis thất bại");
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
   return (
     <Card style={{ margin: -16, boxShadow: "0 2px 8px #f0f1f2" }}>
       {/* Tiêu đề biên bản */}
@@ -1541,6 +1566,13 @@ const TaoPhieuPhoiNong = () => {
                 icon={<ReloadOutlined />}
               >
                 Làm mới
+              </Button>
+              <Button
+                icon={<SyncOutlined />}
+                loading={syncLoading}
+                onClick={handleSyncBkMis}
+              >
+                Đồng bộ BKMis
               </Button>
               {checkMaBP(userInfo) == "NM.HRC1" && (
                 <>

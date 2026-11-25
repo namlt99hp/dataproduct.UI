@@ -260,13 +260,15 @@ const TaoPhieuTonSilo = () => {
     [tableData, tonCuoiTinhToanByKey],
   );
 
-  // Key của dòng đầu tiên trong mỗi nhóm NVL (theo thứ tự hiển thị sau sort)
-  const firstNvlRowKeySet = useMemo(() => {
+  // Key của dòng đầu tiên CÓ xuat > 0 trong mỗi nhóm NVL (1 dòng duy nhất per NVL được nhập doAmText)
+  const firstXuatRowByNvlSet = useMemo(() => {
     const seen = new Set<number>();
     const result = new Set<string | number>();
     tableDataDisplay.forEach((row) => {
       const nvlId = row.nguyenVatLieuID as number;
-      if (nvlId != null && !seen.has(nvlId)) {
+      if (nvlId == null || seen.has(nvlId)) return;
+      const val = parseFloat(String(row.xuat ?? row.xuatAuto ?? 0)) || 0;
+      if (val > 0) {
         seen.add(nvlId);
         result.add(row.key);
       }
@@ -947,16 +949,14 @@ const TaoPhieuTonSilo = () => {
     );
   }, []);
 
-  // doAmText cho sửa khi: có xuất (xuat/xuatAuto > 0) VÀ là dòng đầu tiên của NVL
+  // doAmText cho sửa: dòng đầu tiên có xuat > 0 của mỗi NVL, ngoại trừ SILO_TRON* và SILO_CAU*
   const readonlyCellGetter = useCallback(
     (dataIndex: string, record: any): boolean => {
       if (dataIndex !== "doAmText") return false;
-      const hasWeight = (val: any) =>
-        val !== "" && val != null && !isNaN(parseFloat(String(val))) && parseFloat(String(val)) !== 0;
-      if (!hasWeight(record.xuat) && !hasWeight(record.xuatAuto)) return true;
-      return !firstNvlRowKeySet.has(record.key);
+      if (record.maSilo?.includes("SILO_TRON") || record.maSilo?.includes("SILO_CAU")) return true;
+      return !firstXuatRowByNvlSet.has(record.key);
     },
-    [firstNvlRowKeySet],
+    [firstXuatRowByNvlSet],
   );
 
   const cellDecorator = useCallback((dataIndex: string, record: any) => {

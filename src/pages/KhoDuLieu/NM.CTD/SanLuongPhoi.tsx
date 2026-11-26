@@ -51,6 +51,9 @@ const SanLuongPhoi = ({}: { type?: string }) => {
   const [syncModal, setSyncModal] = useState(false);
   const [syncDate, setSyncDate] = useState<dayjs.Dayjs | null>(null);
   const [syncLoading, setSyncLoading] = useState(false);
+  const [autoCreateModal, setAutoCreateModal] = useState(false);
+  const [autoCreateDate, setAutoCreateDate] = useState<dayjs.Dayjs | null>(null);
+  const [autoCreateLoading, setAutoCreateLoading] = useState(false);
 
   const userStr = localStorage.getItem("user");
   const userObj = userStr ? JSON.parse(userStr) : {};
@@ -70,6 +73,25 @@ const SanLuongPhoi = ({}: { type?: string }) => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handleAutoCreate = async () => {
+    if (!autoCreateDate) {
+      message.warning("Vui lòng chọn ngày sản xuất");
+      return;
+    }
+    setAutoCreateLoading(true);
+    try {
+      await phoiGiaoNhanApi.autoCreate(autoCreateDate.format("YYYY-MM-DD"));
+      message.success("Tạo phiếu tự động thành công");
+      setAutoCreateModal(false);
+      setAutoCreateDate(null);
+      fetchData(filters);
+    } catch {
+      message.error("Tạo phiếu tự động thất bại");
+    } finally {
+      setAutoCreateLoading(false);
+    }
+  };
 
   const handleSyncBkMis = async () => {
     if (!syncDate) {
@@ -313,9 +335,18 @@ const SanLuongPhoi = ({}: { type?: string }) => {
       />
       <Card
         extra={
-          <Button icon={<SyncOutlined />} onClick={() => setSyncModal(true)}>
-            Đồng bộ BKMis
-          </Button>
+          <Space>
+            <Button
+              type="primary"
+              icon={<SyncOutlined />}
+              onClick={() => setAutoCreateModal(true)}
+            >
+              Tạo phiếu tự động
+            </Button>
+            <Button icon={<SyncOutlined />} onClick={() => setSyncModal(true)}>
+              Đồng bộ BKMis
+            </Button>
+          </Space>
         }
       >
         <Table
@@ -348,6 +379,31 @@ const SanLuongPhoi = ({}: { type?: string }) => {
           )}
         />
       </Card>
+      <Modal
+        title="Tạo phiếu tự động"
+        open={autoCreateModal}
+        onCancel={() => { setAutoCreateModal(false); setAutoCreateDate(null); }}
+        onOk={handleAutoCreate}
+        okText="Tạo phiếu"
+        cancelText="Hủy"
+        confirmLoading={autoCreateLoading}
+      >
+        <Form layout="vertical">
+          <Form.Item
+            label="Ngày sản xuất"
+            required
+            extra="Hệ thống sẽ tự động tạo phiếu từ dữ liệu BK_PhoiNong theo ngày này"
+          >
+            <DatePicker
+              style={{ width: "100%" }}
+              value={autoCreateDate}
+              onChange={setAutoCreateDate}
+              format="DD/MM/YYYY"
+              placeholder="Chọn ngày sản xuất"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
       <Modal
         title="Đồng bộ dữ liệu BKMis"
         open={syncModal}

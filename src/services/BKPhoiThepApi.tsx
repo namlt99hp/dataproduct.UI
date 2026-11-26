@@ -8,6 +8,8 @@ export const phoiGiaoNhanApi = {
     apiService.put("/api/BKPhoiThep/st-thuhoi-bulk", data),
   syncBkMis: (ngaySX: string) =>
     apiService.post("/api/BKPhoiThep/sync-bkmis", { ngaySX }),
+  autoCreate: (ngaySX: string) =>
+    apiService.post("/api/BKPhoiThep/auto-create", { ngaySX }),
 
   //   getDetail: (id: string) => apiService.get(`/api/phoigionhan/${id}`),
 };

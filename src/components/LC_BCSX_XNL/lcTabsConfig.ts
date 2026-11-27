@@ -25,8 +25,8 @@ export const LC_BCSX_XNL_TABS: LcTabDef[] = [
   },
   { key: "capLieuSilo", label: "Cấp liệu & Silo", implemented: true },
   { key: "phoiTron", label: "Phối trộn", implemented: true },
-  { key: "thapPheu", label: "Tháp / Phễu", implemented: true, note: "Gồm cả Phân tích và (TP1) Bụi cốc — xem TabThapPheu.tsx." },
-  { key: "dapCoc", label: "Sản lượng cốc", implemented: true, note: "Gồm cả Dập cốc và (TP1) Cốc chuyển qua X.NL,TP2 — xem TabSanLuongCoc.tsx." },
+  { key: "thapPheu", label: "Tháp / Phễu", implemented: true, note: "Gồm cả Phân tích — xem TabThapPheu.tsx." },
+  { key: "dapCoc", label: "Sản lượng cốc", implemented: true, note: "Gồm (TP1) Bụi cốc, Dập cốc và (TP1) Cốc chuyển qua X.NL,TP2 — xem TabSanLuongCoc.tsx." },
   { key: "tonCoc", label: "Tồn cốc", implemented: true },
   {
     key: "xuatCapCoc",
@@ -49,11 +49,11 @@ export interface LcPhieuTables {
   thap: import("./TabThapPheu").ThapRow[];
   /** Gộp vào tab Tháp/Phễu (TP1 + TP2) — xem TabThapPheu.tsx. TabPhanTich.tsx cũ không còn dùng. */
   phanTich: import("./TabThapPheu").PhanTichRow[];
-  /** Gộp vào tab Tháp/Phễu, TP1 only — xem TabThapPheu.tsx. */
+  /** Gộp vào tab "Sản lượng cốc", TP1 only — xem TabSanLuongCoc.tsx. */
   buiCoc: import("./TabThapPheu").BuiCocRow;
   buiCocXuat: import("./TabThapPheu").BuiCocXuatRow[];
-  /** Tab "Sản lượng cốc" — Dập cốc nhập tay (N vị trí/Scope) + Cốc chuyển qua X.NL,TP2 (TP1
-   *  only) + Sản lượng cốc (CALCULATED, chỉ hiển thị) — xem TabSanLuongCoc.tsx. */
+  /** Tab "Sản lượng cốc" — (TP1) Bụi cốc + Dập cốc nhập tay (N vị trí/Scope) + Cốc chuyển qua
+   *  X.NL,TP2 (TP1 only) + Sản lượng cốc (CALCULATED, chỉ hiển thị) — xem TabSanLuongCoc.tsx. */
   dapCoc: import("./TabSanLuongCoc").DapCocRow[];
   cocChuyenNhaSang: import("./TabSanLuongCoc").CocChuyenNhaSangRow[];
   sanLuong: import("./TabSanLuongCoc").SanLuongCocRow[];

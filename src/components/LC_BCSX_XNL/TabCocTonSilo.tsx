@@ -340,11 +340,11 @@ const TabCocTonSilo = ({ editable, thanhPham, cums, onChange }: TabCocTonSiloPro
                       <tbody>
                         {HANG_MUC_ROWS.map((r) => (
                           <tr key={r.key} className="hover:bg-blue-50/50">
-                            <td className="border border-gray-300 px-2 py-1 text-center">{r.label}</td>
+                            <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{r.label}</td>
                             {cum.silos.map((col) => (
                               <Fragment key={col.key}>
                                 <td className="border border-gray-300 p-0">{renderGiaTriCell(r.key, cum.key, col)}</td>
-                                <td className="border border-gray-300 px-1 py-1 text-right">{renderKhoiLuongCell(r.key, col)}</td>
+                                <td className="border border-gray-300 px-1 py-1 text-right bg-gray-50">{renderKhoiLuongCell(r.key, col)}</td>
                               </Fragment>
                             ))}
                           </tr>

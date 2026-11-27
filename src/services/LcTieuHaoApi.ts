@@ -14,6 +14,7 @@ export interface DanhMucTieuHaoDto {
   tenNhom?: string | null;
   donVi?: string | null;
   donViTieuHao?: string | null;
+  tieuHaoTrenTanNhapTay?: boolean;
   thuTu?: number | null;
 }
 
@@ -25,6 +26,9 @@ interface TieuHaoDto {
   tongNhaMay?: number | null;
   luyKe?: number | null;
   tieuHaoTrenTan?: number | null;
+  cum12?: number | null;
+  cum5?: number | null;
+  cum34?: number | null;
 }
 
 const toNumberOrNull = (v: string | number | null | undefined): number | null => {
@@ -51,11 +55,13 @@ export const LcTieuHaoApi = {
       tongNhaMay: x.tongNhaMay ?? null,
       luyKe: x.luyKe ?? null,
       tieuHaoTrenTan: x.tieuHaoTrenTan ?? null,
+      cum12: x.cum12 ?? null,
+      cum5: x.cum5 ?? null,
+      cum34: x.cum34 ?? null,
     }));
   },
 
-  /** Thay toàn bộ tiêu hao của phiếu + scope. Chỉ gửi các dòng đã nhập ít nhất 1 số liệu.
-   * luyKe/tieuHaoTrenTan KHÔNG gửi — backend tự tính (CALCULATED), xem getByPhieu. */
+  /** Replace all consumption rows for a scope. Formula-backed values are recalculated by the backend on save. */
   save: async (phieuId: string, scope: number, rows: TieuHaoRow[]): Promise<void> => {
     const items = rows
       .map((r) => ({
@@ -64,6 +70,9 @@ export const LcTieuHaoApi = {
         chiSoCuoiCa: toNumberOrNull(r.chiSoCuoiCa),
         trongCa: toNumberOrNull(r.trongCa),
         tongNhaMay: toNumberOrNull(r.tongNhaMay),
+        tieuHaoTrenTan: toNumberOrNull(r.tieuHaoTrenTan),
+        cum12: toNumberOrNull(r.cum12),
+        cum34: toNumberOrNull(r.cum34),
       }))
       .filter((x) => Object.entries(x).some(([k, v]) => k !== "hangMucId" && v !== null));
     await apiService.put(`${BASE}/tieu-hao`, items, { params: { phieuId, scope } });

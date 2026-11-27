@@ -920,14 +920,14 @@ const TabXuatCapCoc = ({ editable, thanhPham, idPhieu, ngaySX, caPhieu, slots, o
                           onCommit={(v) => updateSlotField(s.idDanhMucChiTiet, { tyKhoi: v })}
                         />
                       </td>
-                      <td className="border border-gray-300 px-2 py-1 text-right">{s.klQuyKhoPreview ?? "-"}</td>
+                      <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{s.klQuyKhoPreview ?? "-"}</td>
                       {s.nhomSpan > 0 && (
-                        <td rowSpan={s.nhomSpan} className="border border-gray-300 px-2 py-1 text-right align-middle">
+                        <td rowSpan={s.nhomSpan} className="border border-gray-300 px-2 py-1 text-right align-middle bg-gray-50">
                           {s.trongCaPreview ?? "-"}
                         </td>
                       )}
                       {s.nhomSpan > 0 && (
-                        <td rowSpan={s.nhomSpan} className="border border-gray-300 px-2 py-1 text-right align-middle">
+                        <td rowSpan={s.nhomSpan} className="border border-gray-300 px-2 py-1 text-right align-middle bg-gray-50">
                           {s.luyKe ?? "-"}
                         </td>
                       )}
@@ -957,9 +957,9 @@ const TabXuatCapCoc = ({ editable, thanhPham, idPhieu, ngaySX, caPhieu, slots, o
                   <tbody>
                     {summaryForCum(group.rows, group.maCum)!.map((r) => (
                       <tr key={r.key}>
-                        <td className="border border-gray-300 px-2 py-1">{r.label}</td>
-                        <td className="border border-gray-300 px-2 py-1 text-right">{r.trongCa || "-"}</td>
-                        <td className="border border-gray-300 px-2 py-1 text-right">{r.luyKe || "-"}</td>
+                        <td className="border border-gray-300 px-2 py-1 bg-gray-50">{r.label}</td>
+                        <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{r.trongCa || "-"}</td>
+                        <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{r.luyKe || "-"}</td>
                       </tr>
                     ))}
                   </tbody>

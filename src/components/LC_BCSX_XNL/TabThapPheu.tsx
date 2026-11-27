@@ -1,13 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Divider, Empty, Input, Modal, Spin, Typography, message } from "antd";
 import { SnippetsOutlined } from "@ant-design/icons";
 import { thanhPhamToScope, type ThanhPham } from "./lcTabsConfig";
-import {
-  lcThapThanApi,
-  type NhomThapThanDto,
-  type PheuDto,
-  type BuiCocNoiNhanDto,
-} from "../../services/LCThapThanApi";
+import { lcThapThanApi, type NhomThapThanDto, type PheuDto } from "../../services/LCThapThanApi";
 import { NumberCell, TextCell } from "./LcExcelGridCells";
 
 /**
@@ -127,10 +122,6 @@ interface TabThapPheuProps {
   onThapChange: (rows: ThapRow[]) => void;
   phanTich: PhanTichRow[];
   onPhanTichChange: (rows: PhanTichRow[]) => void;
-  buiCoc: BuiCocRow;
-  onBuiCocChange: (row: BuiCocRow) => void;
-  buiCocXuat: BuiCocXuatRow[];
-  onBuiCocXuatChange: (rows: BuiCocXuatRow[]) => void;
 }
 
 const fmt = (v: string | number | null | undefined) => {
@@ -215,14 +206,9 @@ const TabThapPheu = ({
   onThapChange,
   phanTich,
   onPhanTichChange,
-  buiCoc,
-  onBuiCocChange,
-  buiCocXuat,
-  onBuiCocXuatChange,
 }: TabThapPheuProps) => {
   const [nhomList, setNhomList] = useState<NhomThapThanDto[]>([]);
   const [pheuList, setPheuList] = useState<PheuDto[]>([]);
-  const [noiNhanList, setNoiNhanList] = useState<BuiCocNoiNhanDto[]>([]);
   const [loading, setLoading] = useState(false);
   const isTP1 = thanhPham === "TP1";
 
@@ -230,18 +216,13 @@ const TabThapPheu = ({
     let cancelled = false;
     setLoading(true);
     const scope = thanhPhamToScope(thanhPham);
-    Promise.all([
-      lcThapThanApi.getNhom(scope),
-      lcThapThanApi.getPheu(undefined, undefined, scope),
-      lcThapThanApi.getNoiNhanBuiCoc(),
-    ])
-      .then(([nhom, pheu, noiNhan]) => {
+    Promise.all([lcThapThanApi.getNhom(scope), lcThapThanApi.getPheu(undefined, undefined, scope)])
+      .then(([nhom, pheu]) => {
         if (cancelled) return;
         setNhomList(nhom);
         setPheuList(pheu);
-        setNoiNhanList(noiNhan);
       })
-      .catch(() => message.error("Không tải được danh mục tháp than / phễu / nơi nhận bụi cốc"))
+      .catch(() => message.error("Không tải được danh mục tháp than / phễu"))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -275,27 +256,6 @@ const TabThapPheu = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nhomList, pheuList]);
-
-  // Bổ sung dòng còn thiếu cho mỗi Nơi nhận Bụi cốc khi danh mục tải xong (CHỈ TP1).
-  useEffect(() => {
-    if (!isTP1 || !noiNhanList.length) return;
-    const missing = noiNhanList.filter((n) => !buiCocXuat.some((r) => r.noiNhanId === n.id));
-    if (missing.length) {
-      onBuiCocXuatChange([
-        ...buiCocXuat,
-        ...missing.map((n) => ({ key: `bc-noinhan-${n.id}`, noiNhanId: n.id })),
-      ]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isTP1, noiNhanList, buiCocXuat]);
-
-  const noiNhanTenById = useMemo(
-    () => new Map(noiNhanList.map((n) => [n.id, n.ten])),
-    [noiNhanList]
-  );
-
-  const patchBuiCocXuat = (noiNhanId: number, patch: Partial<BuiCocXuatRow>) =>
-    onBuiCocXuatChange(buiCocXuat.map((r) => (r.noiNhanId === noiNhanId ? { ...r, ...patch } : r)));
 
   // Luôn đủ các dòng chỉ tiêu Phân tích cố định, đúng thứ tự
   useEffect(() => {
@@ -338,14 +298,14 @@ const TabThapPheu = ({
     onThapChange(thapRows.map((r) => (r.cumThapMa === String(nhomId) ? { ...r, ...patch } : r)));
 
   /* ================= PASTE FROM EXCEL (clone từ TabPhoiTron.tsx) =================
-   * Chỉ áp cho 2 cột dạng "cột dọc N-dòng" khớp đúng semantics paste-theo-cột: "Mức liệu phễu
-   * cuối kíp" (theo từng nhóm tháp than, paste riêng mỗi nhóm) và "Khối lượng" ở Bụi cốc xuất.
+   * Chỉ áp cho cột dạng "cột dọc N-dòng" khớp đúng semantics paste-theo-cột: "Mức liệu phễu
+   * cuối kíp" (theo từng nhóm tháp than, paste riêng mỗi nhóm).
    * Bảng "Kết quả phân tích" KHÔNG áp — Lần 1..6 nằm NGANG trên 1 dòng/chỉ tiêu, không phải cột
    * dọc nhiều dòng, paste theo cột không khớp layout đó.
    */
   const [pasteModal, setPasteModal] = useState<{
     open: boolean;
-    target: "mucRadar" | "buiCocXuatKhoiLuong";
+    target: "mucRadar";
     cumThapMa?: string;
     title: string;
   }>({ open: false, target: "mucRadar", title: "" });
@@ -364,19 +324,11 @@ const TabThapPheu = ({
         return Number.isNaN(num) ? r : { ...r, mucRadar: num };
       });
       onPheuChange(next);
-    } else if (pasteModal.target === "buiCocXuatKhoiLuong") {
-      const next = buiCocXuat.map((row, i) => {
-        const line = lines[i];
-        if (line === undefined || line === "") return row;
-        const num = parseFloat(line.replace(/,/g, ""));
-        return Number.isNaN(num) ? row : { ...row, khoiLuong: num };
-      });
-      onBuiCocXuatChange(next);
     }
 
     setPasteModal({ open: false, target: "mucRadar", title: "" });
     setPasteText("");
-  }, [pasteModal, pasteText, pheuRows, onPheuChange, buiCocXuat, onBuiCocXuatChange]);
+  }, [pasteModal, pasteText, pheuRows, onPheuChange]);
 
   /** Title có nút "Paste từ Excel" cho cột "Mức liệu phễu cuối kíp" — gắn kèm cumThapMa của
    *  nhóm đang chứa cột đó để paste đúng nhóm, không lẫn giữa các nhóm. */
@@ -403,30 +355,6 @@ const TabThapPheu = ({
     );
   };
 
-  /** Title có nút "Paste từ Excel" cho cột "Khối lượng" ở bảng Bụi cốc xuất. */
-  const renderBuiCocXuatTitle = () => {
-    const label = "Khối lượng, (tấn)";
-    if (!editable) return label;
-    return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
-        <span>{label}</span>
-        <Button
-          size="small"
-          type="primary"
-          ghost
-          icon={<SnippetsOutlined />}
-          title="Paste từ Excel"
-          style={{ lineHeight: 1, padding: "0 6px" }}
-          onClick={(e) => {
-            e.stopPropagation();
-            setPasteModal({ open: true, target: "buiCocXuatKhoiLuong", title: label });
-            setPasteText("");
-          }}
-        />
-      </div>
-    );
-  };
-
   const pheuNameById = useMemo(
     () => new Map(pheuList.map((p) => [String(p.id), p.tenPheu ?? `Phễu ${p.id}`])),
     [pheuList]
@@ -442,7 +370,7 @@ const TabThapPheu = ({
     });
     const napLoQuyKhoPreview = computeNapLoQuyKho_PREVIEW(rows, thap?.capLenThapQuyKho);
     const th = "border border-gray-300 px-2 py-1 text-center font-medium text-gray-700";
-    const td = "border border-gray-300 px-2 py-1";
+    const td = "border border-gray-300 px-2 py-1 bg-gray-50";
 
     return (
       <div key={nhom.id} style={{ marginBottom: 20 }}>
@@ -604,11 +532,11 @@ const TabThapPheu = ({
               </td>
             </tr>
             <tr className="hover:bg-blue-50/50">
-              <td className="border border-gray-300 px-2 py-1 text-center">≤1mm</td>
+              <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">≤1mm</td>
               {renderPhanTichInputs("CO_HAT_1MM")}
             </tr>
             <tr className="hover:bg-blue-50/50">
-              <td className="border border-gray-300 px-2 py-1 text-center">≤3mm</td>
+              <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">≤3mm</td>
               {renderPhanTichInputs("CO_HAT_3MM")}
             </tr>
 
@@ -626,105 +554,12 @@ const TabThapPheu = ({
               {renderPhanTichLanHeader()}
             </tr>
             <tr className="hover:bg-blue-50/50">
-              <td className="border border-gray-300 px-2 py-1 text-center">%</td>
+              <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">%</td>
               {renderPhanTichInputs("DO_AM_PHOI_TRON")}
             </tr>
           </tbody>
         </table>
       </div>
-
-      {isTP1 && (
-        <>
-          <Divider orientation="left" plain>
-            I. Sản lượng
-          </Divider>
-          <div className="overflow-x-auto">
-            <table className="border-collapse text-xs" style={{ width: 520 }}>
-              <thead>
-                <tr className="bg-gray-50">
-                  <th style={{ width: 200 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Hạng mục</th>
-                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Sản lượng, (tấn)</th>
-                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Lũy kế quy khô, (tấn)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="hover:bg-blue-50/50">
-                  <td className="border border-gray-300 px-2 py-1 text-center">Bụi cốc đóng bao</td>
-                  <td className="border border-gray-300 p-0">
-                    <NumberCell
-                      value={toNumOrNull(buiCoc.sanLuongTrongCa)}
-                      disabled={!editable}
-                      onCommit={(v) => onBuiCocChange({ ...buiCoc, sanLuongTrongCa: v })}
-                    />
-                  </td>
-                  <td className="border border-gray-300 px-2 py-1 text-right">{fmt(buiCoc.luyKeSanLuong)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <Divider orientation="left" plain>
-            II. Bụi cốc tồn
-          </Divider>
-          <div className="overflow-x-auto">
-            <table className="border-collapse text-xs" style={{ width: 520 }}>
-              <thead>
-                <tr className="bg-gray-50">
-                  <th style={{ width: 200 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Hạng mục</th>
-                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Tồn đầu kíp quy khô, (tấn)</th>
-                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Tồn cuối kíp quy khô, (tấn)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="hover:bg-blue-50/50">
-                  <td className="border border-gray-300 px-2 py-1 text-center">Bụi cốc đóng bao</td>
-                  <td className="border border-gray-300 px-2 py-1 text-right">{fmt(buiCoc.tonDauKyQuyKho)}</td>
-                  <td className="border border-gray-300 px-2 py-1 text-right">{fmt(buiCoc.tonCuoiKyQuyKho)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <Divider orientation="left" plain>
-            III. Bụi cốc xuất
-          </Divider>
-          <div className="overflow-x-auto">
-            <table className="border-collapse text-xs" style={{ width: 520 }}>
-              <thead>
-                <tr className="bg-gray-50">
-                  <th style={{ width: 200 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Nơi nhận</th>
-                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">{renderBuiCocXuatTitle()}</th>
-                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Lũy kế quy khô, (tấn)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {buiCocXuat.map((row) => (
-                  <tr key={row.key ?? row.noiNhanId} className="hover:bg-blue-50/50">
-                    <td className="border border-gray-300 px-2 py-1 text-center">
-                      {row.noiNhanId != null ? noiNhanTenById.get(row.noiNhanId) ?? row.noiNhanId : "-"}
-                    </td>
-                    <td className="border border-gray-300 p-0">
-                      <NumberCell
-                        value={toNumOrNull(row.khoiLuong)}
-                        disabled={!editable}
-                        onCommit={(v) => row.noiNhanId != null && patchBuiCocXuat(row.noiNhanId, { khoiLuong: v })}
-                      />
-                    </td>
-                    <td className="border border-gray-300 px-2 py-1 text-right">{fmt(row.luyKeQuyKho)}</td>
-                  </tr>
-                ))}
-                {buiCocXuat.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="border border-gray-300 px-2 py-4 text-center text-gray-400">
-                      Chưa có danh mục Nơi nhận
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
 
       <Modal
         title={`Paste dữ liệu - ${pasteModal.title}`}

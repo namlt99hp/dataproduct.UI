@@ -74,10 +74,6 @@ const LcPhieuTabs = ({ thanhPham, editable, tables, onTablesChange, idPhieu, nga
             onThapChange={(rows) => onTablesChange({ thap: rows })}
             phanTich={tables.phanTich}
             onPhanTichChange={(rows) => onTablesChange({ phanTich: rows })}
-            buiCoc={tables.buiCoc}
-            onBuiCocChange={(row) => onTablesChange({ buiCoc: row })}
-            buiCocXuat={tables.buiCocXuat}
-            onBuiCocXuatChange={(rows) => onTablesChange({ buiCocXuat: rows })}
           />
         );
         break;
@@ -91,6 +87,10 @@ const LcPhieuTabs = ({ thanhPham, editable, tables, onTablesChange, idPhieu, nga
             cocChuyenNhaSang={tables.cocChuyenNhaSang}
             onCocChuyenNhaSangChange={(rows) => onTablesChange({ cocChuyenNhaSang: rows })}
             sanLuong={tables.sanLuong}
+            buiCoc={tables.buiCoc}
+            onBuiCocChange={(row) => onTablesChange({ buiCoc: row })}
+            buiCocXuat={tables.buiCocXuat}
+            onBuiCocXuatChange={(rows) => onTablesChange({ buiCocXuat: rows })}
           />
         );
         break;

@@ -3,7 +3,7 @@ import { Button, Card, Col, Divider, Input, Modal, Popconfirm, Row, Select, Typo
 import { DeleteOutlined, PlusOutlined, SnippetsOutlined } from "@ant-design/icons";
 import { thanhPhamToScope, type ThanhPham } from "./lcTabsConfig";
 import type { CapLieuRow } from "./TabCapLieuSilo";
-import { LOAI_PHOI_TRON_OPTIONS } from "./lcMockOptions";
+import { LOAI_PHOI_TRON_OPTIONS, loaiLabel } from "./lcMockOptions";
 import { NumberCell, TextCell } from "./LcExcelGridCells";
 import { LcCumThapApi } from "../../services/LcDanhMucApi";
 import type { LcCumThap } from "../../models/LcDanhMucModel";
@@ -119,15 +119,23 @@ function computeKlQuyKho_PREVIEW(
 const toNum = (v: string | number | null | undefined): number | undefined =>
   v === null || v === undefined || v === "" ? undefined : Number(v);
 
-const loaiLabel = (value: string): string => LOAI_PHOI_TRON_OPTIONS.find((o) => o.value === value)?.label ?? value;
-
 /** Các cột cho phép "Paste từ Excel" ở bảng chi tiết mỗi thẻ — xem GroupedTableSTD.tsx (bản gốc). */
 const PASTE_COLUMNS = new Set(["tyLeKeHoach", "tyLeThucTe"]);
 
+/** Tỷ lệ kế hoạch VÀ tỷ lệ quy khô thực tế của mỗi thẻ công thức phối phải cộng đúng 100% (sai
+ *  số cho phép do round số thập phân khi nhập/paste) — dùng để tô đỏ dòng Tổng. Dùng chung
+ *  TY_LE_TOLERANCE với findPhoiTronCardsSaiTyLe (lcMockOptions.ts, toast cảnh báo lúc Lưu). */
+const TY_LE_TOLERANCE = 0.01;
+
+const sumChiTietNumber = (data: readonly PhoiTronChiTietRow[], key: keyof PhoiTronChiTietRow): number =>
+  data.reduce((acc, r) => acc + (Number(r[key]) || 0), 0);
+
 const sumChiTiet = (data: readonly PhoiTronChiTietRow[], key: keyof PhoiTronChiTietRow): string => {
-  const total = data.reduce((acc, r) => acc + (Number(r[key]) || 0), 0);
+  const total = sumChiTietNumber(data, key);
   return total ? total.toLocaleString("en-US", { maximumFractionDigits: 3 }) : "—";
 };
+
+const isTyLeSai = (tong: number): boolean => Math.abs(tong - 100) > TY_LE_TOLERANCE;
 
 /**
  * Cột "Khối lượng cân 2A/Độ ẩm/Khối lượng quy khô cân" (khớp layout Excel TP1.xlsx): 1 cột
@@ -566,9 +574,9 @@ const TabPhoiTron = ({ thanhPham, editable, cards, onChange, capLieuRows }: TabP
 
                             return (
                               <tr key={capLieuKey(row.siloSo, row.stt)} className="hover:bg-blue-50/50">
-                                <td className="border border-gray-300 px-2 py-1 text-center">{idx + 1}</td>
-                                <td className="border border-gray-300 px-2 py-1 text-center">{row.siloSo}</td>
-                                <td className="border border-gray-300 px-2 py-1 text-center">{row.vatLieuTen ?? "-"}</td>
+                                <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{idx + 1}</td>
+                                <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{row.siloSo}</td>
+                                <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{row.vatLieuTen ?? "-"}</td>
                                 <td className="border border-gray-300 p-0">
                                   <NumberCell
                                     value={toNum(row.tyLeKeHoach) ?? null}
@@ -584,8 +592,8 @@ const TabPhoiTron = ({ thanhPham, editable, cards, onChange, capLieuRows }: TabP
                                   />
                                 </td>
                                 {canDoAmCell}
-                                <td className="border border-gray-300 px-2 py-1 text-right">{row.klQuyKho ?? "-"}</td>
-                                <td className="border border-gray-300 px-2 py-1 text-right">{row.luyKeQuyKho ?? "-"}</td>
+                                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.klQuyKho ?? "-"}</td>
+                                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.luyKeQuyKho ?? "-"}</td>
                                 <td className="border border-gray-300 p-0">
                                   <TextCell
                                     value={row.ghiChu ?? null}
@@ -600,13 +608,25 @@ const TabPhoiTron = ({ thanhPham, editable, cards, onChange, capLieuRows }: TabP
                         {card.chiTiet.length > 0 && (
                           <tfoot>
                             <tr className="bg-gray-50 font-semibold">
-                              <td colSpan={3} className="border border-gray-300 px-2 py-1 text-center">Tổng</td>
-                              <td className="border border-gray-300 px-2 py-1 text-right">{sumChiTiet(card.chiTiet, "tyLeKeHoach")}</td>
-                              <td className="border border-gray-300 px-2 py-1 text-right">{sumChiTiet(card.chiTiet, "tyLeThucTe")}</td>
-                              <td className="border border-gray-300 px-2 py-1" />
-                              <td className="border border-gray-300 px-2 py-1 text-right">{sumChiTiet(card.chiTiet, "klQuyKho")}</td>
-                              <td className="border border-gray-300 px-2 py-1" />
-                              <td className="border border-gray-300 px-2 py-1" />
+                              <td colSpan={3} className="border border-gray-300 px-2 py-1 text-center bg-gray-50">Tổng</td>
+                              <td
+                                className={`border border-gray-300 px-2 py-1 text-right ${
+                                  isTyLeSai(sumChiTietNumber(card.chiTiet, "tyLeKeHoach")) ? "bg-red-100 text-red-600" : "bg-gray-50"
+                                }`}
+                              >
+                                {sumChiTiet(card.chiTiet, "tyLeKeHoach")}
+                              </td>
+                              <td
+                                className={`border border-gray-300 px-2 py-1 text-right ${
+                                  isTyLeSai(sumChiTietNumber(card.chiTiet, "tyLeThucTe")) ? "bg-red-100 text-red-600" : "bg-gray-50"
+                                }`}
+                              >
+                                {sumChiTiet(card.chiTiet, "tyLeThucTe")}
+                              </td>
+                              <td className="border border-gray-300 px-2 py-1 bg-gray-50" />
+                              <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumChiTiet(card.chiTiet, "klQuyKho")}</td>
+                              <td className="border border-gray-300 px-2 py-1 bg-gray-50" />
+                              <td className="border border-gray-300 px-2 py-1 bg-gray-50" />
                             </tr>
                           </tfoot>
                         )}

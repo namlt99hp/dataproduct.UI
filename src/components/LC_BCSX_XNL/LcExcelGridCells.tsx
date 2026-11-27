@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 
 /**
  * Ô nhập dạng "ô Excel" dùng chung cho các tab LC_BCSX_XNL khi bỏ AntD Table/InputNumber cho lưới
@@ -15,12 +15,18 @@ import { useEffect, useRef, useState } from "react";
  * dòng — TabThapPheu "Độ ẩm tháp"/"Ghi chú" rowSpan 2-5, TabPhoiTron "Cân 2A/Độ ẩm" rowSpan theo
  * silo) thì nổi giữa 1 vùng trắng to, không còn viền riêng để biết đây là ô bấm vào nhập được —
  * dùng `cellInputMergedClass` (viền tĩnh, không chỉ lúc focus) qua prop `merged` cho riêng các ô đó.
+ *
+ * SỬA 2026-11-26: ô disabled (không nhập được) từng dùng `disabled:bg-transparent` nên lẫn màu
+ * với ô đang nhập được (cũng trắng) — đổi ô disabled sang nền `gray-50` rất nhạt để phân biệt rõ "ô
+ * này không bấm vào nhập được", còn ô nhập được vẫn giữ trắng như cũ. Bỏ `hover:border-blue-400`
+ * của `cellInputMergedClass` (không cần highlight khi hover). Các ô hiển thị thuần (tự tính/tham
+ * chiếu, không phải input) trong các Tab*.tsx cũng dùng cùng `bg-gray-50` này cho đồng bộ.
  */
 export const cellInputClass =
-  "w-full border-0 bg-transparent px-1 py-0.5 text-xs outline-none focus:bg-blue-50 focus:ring-1 focus:ring-blue-400 disabled:bg-transparent disabled:text-gray-500";
+  "w-full border-0 bg-transparent px-1 py-0.5 text-xs outline-none focus:bg-blue-50 focus:ring-1 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-500";
 
 export const cellInputMergedClass =
-  "w-full border border-gray-300 bg-white px-1 py-0.5 text-xs outline-none hover:border-blue-400 focus:bg-blue-50 focus:ring-1 focus:ring-blue-400 focus:border-blue-400 disabled:border-transparent disabled:bg-transparent disabled:text-gray-500";
+  "w-full border border-gray-300 bg-white px-1 py-0.5 text-xs outline-none focus:bg-blue-50 focus:ring-1 focus:ring-blue-400 focus:border-blue-400 disabled:border-transparent disabled:bg-gray-50 disabled:text-gray-500";
 
 export const NumberCell = ({
   value,

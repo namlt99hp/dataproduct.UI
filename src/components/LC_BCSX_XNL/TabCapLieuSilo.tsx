@@ -279,6 +279,13 @@ const TabCapLieuSilo = ({
     [capLieuRows, thanhPham]
   );
 
+  // Số dòng hiện có của mỗi silo — chỉ hiện nút Xoá khi silo đó có >1 dòng (luôn phải giữ ≥1).
+  const siloRowCount = useMemo(() => {
+    const m = new Map<number, number>();
+    capLieuRows.forEach((r) => m.set(r.siloSo, (m.get(r.siloSo) ?? 0) + 1));
+    return m;
+  }, [capLieuRows]);
+
   // Patch 1 field của 1 dòng — nguồn là `displayRows` (bản đã gộp preview F01/F05a), giữ đúng
   // hành vi cũ của CustomFormTable (initialData=displayRows, onDataChange ghi thẳng lại toàn bộ
   // mảng) — KHÔNG dùng cho cột Tên than/Số hiệu lô (vẫn qua `updateCapLieuRow`/capLieuRowsRef ở
@@ -339,13 +346,46 @@ const TabCapLieuSilo = ({
     [onCapLieuChange]
   );
 
-  /** Xoá 1 lớp liệu đã tách (chỉ cho xoá lớp Stt>1 — lớp Stt=1 là lớp gốc của silo, luôn giữ). */
+  /**
+   * Xoá 1 dòng của silo (cho xoá CẢ lớp gốc Stt=1 lẫn các lớp tách thêm — chỉ chặn khi đây là
+   * dòng DUY NHẤT còn lại của silo đó). Backend hard-code "Stt=1 luôn là lớp gốc" (xem
+   * LC_CapLieuSiloRepository.cs:90-93/202, sp_Init_LC_CapLieu_TonDau): chỉ dòng Stt=1 mới được
+   * gắn/lưu 4 giá trị vật lý silo (TONSILO_FIELDS) và dùng công thức Tồn đầu kỳ riêng. Nên khi
+   * xoá đúng dòng đang giữ Stt=1, PHẢI chuyển 4 giá trị đó sang dòng còn lại có Stt nhỏ nhất kế
+   * tiếp rồi renumber lại Stt của silo đó thành 1..N liên tục — tránh mất số liệu vật lý và sai
+   * công thức sau khi Lưu.
+   */
   const handleXoaLop = useCallback(
     (rowIndex: number) => {
       const current = capLieuRowsRef.current;
       const row = current[rowIndex];
-      if (!row || (row.stt ?? 1) === 1) return;
-      onCapLieuChange(current.filter((_, i) => i !== rowIndex));
+      if (!row) return;
+      const sameSilo = current.filter((r) => r.siloSo === row.siloSo);
+      if (sameSilo.length <= 1) return;
+
+      let withoutRow = current.filter((_, i) => i !== rowIndex);
+
+      if ((row.stt ?? 1) === 1) {
+        const remainingSameSilo = withoutRow.filter((r) => r.siloSo === row.siloSo);
+        const newRoot = remainingSameSilo.reduce((min, r) => ((r.stt ?? 1) < (min.stt ?? 1) ? r : min));
+        withoutRow = withoutRow.map((r) =>
+          r === newRoot
+            ? {
+                ...r,
+                amSiloCuoiKy: row.amSiloCuoiKy,
+                klAmTonCuoi: row.klAmTonCuoi,
+                doAmSilo: row.doAmSilo,
+                klTonCuoiQuyKho: row.klTonCuoiQuyKho,
+              }
+            : r
+        );
+      }
+
+      let nextStt = 1;
+      const renumbered = withoutRow.map((r) => (r.siloSo === row.siloSo ? { ...r, stt: nextStt++ } : r));
+
+      onCapLieuChange(renumbered);
+      setSelectedTargetKey(null);
     },
     [onCapLieuChange]
   );
@@ -506,7 +546,7 @@ const TabCapLieuSilo = ({
             </span>
           </Space>
           <div className="overflow-x-auto">
-            <table className="border-collapse text-xs" style={{ width: 720 }}>
+            <table className="border-collapse text-xs" style={{ width: 800 }}>
               <thead>
                 <tr className="bg-gray-50">
                   <th style={{ width: 40 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700"></th>
@@ -514,6 +554,7 @@ const TabCapLieuSilo = ({
                   <th style={{ width: 120 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Tên cân</th>
                   <th style={{ width: 200 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Loại liệu (theo NM)</th>
                   <th style={{ width: 100 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Khối lượng</th>
+                  <th style={{ width: 80 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Trạng thái</th>
                 </tr>
               </thead>
               <tbody>
@@ -526,15 +567,20 @@ const TabCapLieuSilo = ({
                         onChange={(e) => toggleRawLogSelected(row.id, e.target.checked)}
                       />
                     </td>
-                    <td className="border border-gray-300 px-2 py-1 text-center">{dayjs(row.ngayGio).format("DD/MM/YYYY HH:mm:ss")}</td>
-                    <td className="border border-gray-300 px-2 py-1 text-center">{row.tenCan ?? "-"}</td>
-                    <td className="border border-gray-300 px-2 py-1 text-center">{row.loaiLieuTen ?? "-"}</td>
-                    <td className="border border-gray-300 px-2 py-1 text-right">{row.khoiLuong}</td>
+                    <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{dayjs(row.ngayGio).format("DD/MM/YYYY HH:mm:ss")}</td>
+                    <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{row.tenCan ?? "-"}</td>
+                    <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{row.loaiLieuTen ?? "-"}</td>
+                    <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.khoiLuong}</td>
+                    <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">
+                      <span className={row.isDaGan ? "text-green-600 font-medium" : "text-red-600 font-medium"}>
+                        {row.isDaGan ? "Đã gán" : "Chưa gán"}
+                      </span>
+                    </td>
                   </tr>
                 ))}
                 {rawLogRows.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="border border-gray-300 px-2 py-2 text-center text-gray-500">
+                    <td colSpan={6} className="border border-gray-300 px-2 py-2 text-center text-gray-500">
                       Chưa có dữ liệu — bấm "Làm mới dữ liệu cân".
                     </td>
                   </tr>
@@ -633,15 +679,15 @@ const TabCapLieuSilo = ({
                       <Tooltip title="Tách liệu (thêm 1 lớp liệu khác cho silo này)">
                         <Button size="small" icon={<PlusSquareOutlined />} onClick={() => handleTachLieu(idx)} />
                       </Tooltip>
-                      {(row.stt ?? 1) !== 1 && (
-                        <Popconfirm title="Xoá lớp liệu này?" okText="Xoá" cancelText="Hủy" onConfirm={() => handleXoaLop(idx)}>
+                      {(siloRowCount.get(row.siloSo) ?? 0) > 1 && (
+                        <Popconfirm title="Xoá dòng này?" okText="Xoá" cancelText="Hủy" onConfirm={() => handleXoaLop(idx)}>
                           <Button size="small" danger icon={<DeleteOutlined />} />
                         </Popconfirm>
                       )}
                     </Space>
                   </td>
                 )}
-                <td className="border border-gray-300 px-2 py-1 text-center">{row.siloSo}</td>
+                <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{row.siloSo}</td>
                 <td className="border border-gray-300 p-0" title={row.khoiLuongAmThucTeCanTuDong != null ? "Đã gán cân tự động — Bỏ gán trước khi đổi than" : undefined}>
                   <VatTuAutoCompleteCell
                     idx={idx}
@@ -684,9 +730,9 @@ const TabCapLieuSilo = ({
                 <td className="border border-gray-300 p-0">
                   <NumberCell value={toNumOrNull(row.doAm)} disabled={!editable} onCommit={(v) => updateDisplayField(idx, { doAm: v })} />
                 </td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{row.khoiLuongKhoThucTe ?? "-"}</td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{row.luyKeQuyKho ?? "-"}</td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{row.tonDauKyQuyKho ?? "-"}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.khoiLuongKhoThucTe ?? "-"}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.luyKeQuyKho ?? "-"}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.tonDauKyQuyKho ?? "-"}</td>
                 <td className="border border-gray-300 p-0">
                   <NumberCell
                     value={toNumOrNull(row.amSiloCuoiKy)}
@@ -694,7 +740,7 @@ const TabCapLieuSilo = ({
                     onCommit={(v) => updateDisplayField(idx, { amSiloCuoiKy: v })}
                   />
                 </td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{row.klAmTonCuoi ?? "-"}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.klAmTonCuoi ?? "-"}</td>
                 <td className="border border-gray-300 p-0">
                   <NumberCell
                     value={toNumOrNull(row.doAmSilo)}
@@ -702,7 +748,7 @@ const TabCapLieuSilo = ({
                     onCommit={(v) => updateDisplayField(idx, { doAmSilo: v })}
                   />
                 </td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{row.klTonCuoiQuyKho ?? "-"}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{row.klTonCuoiQuyKho ?? "-"}</td>
                 <td className="border border-gray-300 p-0">
                   <TextCell value={row.ghiChu ?? null} disabled={!editable} onCommit={(v) => updateDisplayField(idx, { ghiChu: v })} />
                 </td>
@@ -713,20 +759,20 @@ const TabCapLieuSilo = ({
           {displayRows.length > 0 && (
             <tfoot>
               <tr className="bg-gray-50 font-semibold">
-                <td colSpan={editable ? 4 : 3} className="border border-gray-300 px-2 py-1 text-center">
+                <td colSpan={editable ? 4 : 3} className="border border-gray-300 px-2 py-1 text-center bg-gray-50">
                   Tổng
                 </td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{sumCapLieu(displayRows, "khoiLuongKeHoach")}</td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{sumCapLieu(displayRows, "khoiLuongAmThucTe")}</td>
-                <td className="border border-gray-300 px-2 py-1" />
-                <td className="border border-gray-300 px-2 py-1 text-right">{sumCapLieu(displayRows, "khoiLuongKhoThucTe")}</td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{sumCapLieu(displayRows, "luyKeQuyKho")}</td>
-                <td className="border border-gray-300 px-2 py-1 text-right">{sumCapLieu(displayRows, "tonDauKyQuyKho")}</td>
-                <td className="border border-gray-300 px-2 py-1" />
-                <td className="border border-gray-300 px-2 py-1 text-right">{sumCapLieu(displayRows, "klAmTonCuoi")}</td>
-                <td className="border border-gray-300 px-2 py-1" />
-                <td className="border border-gray-300 px-2 py-1 text-right">{sumCapLieu(displayRows, "klTonCuoiQuyKho")}</td>
-                <td className="border border-gray-300 px-2 py-1" />
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumCapLieu(displayRows, "khoiLuongKeHoach")}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumCapLieu(displayRows, "khoiLuongAmThucTe")}</td>
+                <td className="border border-gray-300 px-2 py-1 bg-gray-50" />
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumCapLieu(displayRows, "khoiLuongKhoThucTe")}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumCapLieu(displayRows, "luyKeQuyKho")}</td>
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumCapLieu(displayRows, "tonDauKyQuyKho")}</td>
+                <td className="border border-gray-300 px-2 py-1 bg-gray-50" />
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumCapLieu(displayRows, "klAmTonCuoi")}</td>
+                <td className="border border-gray-300 px-2 py-1 bg-gray-50" />
+                <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{sumCapLieu(displayRows, "klTonCuoiQuyKho")}</td>
+                <td className="border border-gray-300 px-2 py-1 bg-gray-50" />
               </tr>
             </tfoot>
           )}
@@ -750,7 +796,7 @@ const TabCapLieuSilo = ({
           <tbody>
             {coHatNghien1Rows.map((row, idx) => (
               <tr key={row.key ?? row.kichCo} className="hover:bg-blue-50/50">
-                <td className="border border-gray-300 px-2 py-1 text-center">{row.kichCo}</td>
+                <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">{row.kichCo}</td>
                 <td className="border border-gray-300 p-0">
                   <NumberCell value={toNumOrNull(row.lan1)} disabled={!editable} onCommit={(v) => updateCoHatField(idx, { lan1: v })} />
                 </td>

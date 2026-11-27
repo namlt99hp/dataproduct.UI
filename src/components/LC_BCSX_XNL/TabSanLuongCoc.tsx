@@ -1,7 +1,10 @@
-import { Fragment } from "react";
-import { Divider, Typography } from "antd";
+﻿import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Divider, Input, Modal, message } from "antd";
+import { SnippetsOutlined } from "@ant-design/icons";
 import { NumberCell } from "./LcExcelGridCells";
 import type { ThanhPham } from "./lcTabsConfig";
+import { lcThapThanApi, type BuiCocNoiNhanDto } from "../../services/LCThapThanApi";
+import type { BuiCocRow, BuiCocXuatRow } from "./TabThapPheu";
 
 /**
  * Vùng "Sản lượng cốc + Dập cốc" — TP1.xlsx dòng 218-234/264-267, TP2.xlsx dòng 178-191.
@@ -62,6 +65,10 @@ interface TabSanLuongCocProps {
   cocChuyenNhaSang: CocChuyenNhaSangRow[];
   onCocChuyenNhaSangChange: (rows: CocChuyenNhaSangRow[]) => void;
   sanLuong: SanLuongCocRow[];
+  buiCoc: BuiCocRow;
+  onBuiCocChange: (row: BuiCocRow) => void;
+  buiCocXuat: BuiCocXuatRow[];
+  onBuiCocXuatChange: (rows: BuiCocXuatRow[]) => void;
 }
 
 const NHA_SANG_TEN: Record<string, string> = { NS2: "Nhà sàng 2", NS3: "Nhà sàng 3" };
@@ -76,7 +83,7 @@ const toNumOrNull = (v: string | number | null | undefined): number | null =>
   v === null || v === undefined || v === "" ? null : Number(v);
 
 const th = "border border-gray-300 px-2 py-1 text-center font-medium text-gray-700";
-const td = "border border-gray-300 px-2 py-1";
+const td = "border border-gray-300 px-2 py-1 bg-gray-50";
 
 const TabSanLuongCoc = ({
   thanhPham,
@@ -86,6 +93,10 @@ const TabSanLuongCoc = ({
   cocChuyenNhaSang,
   onCocChuyenNhaSangChange,
   sanLuong,
+  buiCoc,
+  onBuiCocChange,
+  buiCocXuat,
+  onBuiCocXuatChange,
 }: TabSanLuongCocProps) => {
   const isTP1 = thanhPham === "TP1";
 
@@ -96,6 +107,82 @@ const TabSanLuongCoc = ({
     onCocChuyenNhaSangChange(
       cocChuyenNhaSang.map((r) => (r.nhaSang === nhaSang ? { ...r, ...patch } : r))
     );
+
+  // ─── Bụi cốc (Sản lượng/Tồn/Xuất) — gộp vào tab Sản lượng cốc, TP1 only (dời từ
+  // TabThapPheu.tsx 2026-11-26, cho đúng vị trí cạnh Sản lượng cốc). ───
+  const [noiNhanList, setNoiNhanList] = useState<BuiCocNoiNhanDto[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    lcThapThanApi
+      .getNoiNhanBuiCoc()
+      .then((noiNhan) => !cancelled && setNoiNhanList(noiNhan))
+      .catch(() => message.error("Không tải được danh mục nơi nhận bụi cốc"));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Bổ sung dòng còn thiếu cho mỗi Nơi nhận Bụi cốc khi danh mục tải xong (CHỈ TP1).
+  useEffect(() => {
+    if (!isTP1 || !noiNhanList.length) return;
+    const missing = noiNhanList.filter((n) => !buiCocXuat.some((r) => r.noiNhanId === n.id));
+    if (missing.length) {
+      onBuiCocXuatChange([
+        ...buiCocXuat,
+        ...missing.map((n) => ({ key: `bc-noinhan-${n.id}`, noiNhanId: n.id })),
+      ]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTP1, noiNhanList, buiCocXuat]);
+
+  const noiNhanTenById = useMemo(
+    () => new Map(noiNhanList.map((n) => [n.id, n.ten])),
+    [noiNhanList]
+  );
+
+  const patchBuiCocXuat = (noiNhanId: number, patch: Partial<BuiCocXuatRow>) =>
+    onBuiCocXuatChange(buiCocXuat.map((r) => (r.noiNhanId === noiNhanId ? { ...r, ...patch } : r)));
+
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+
+  const handlePasteConfirm = useCallback(() => {
+    const lines = pasteText.split("\n").map((line) => line.split("\t")[0].trim());
+    const next = buiCocXuat.map((row, i) => {
+      const line = lines[i];
+      if (line === undefined || line === "") return row;
+      const num = parseFloat(line.replace(/,/g, ""));
+      return Number.isNaN(num) ? row : { ...row, khoiLuong: num };
+    });
+    onBuiCocXuatChange(next);
+    setPasteOpen(false);
+    setPasteText("");
+  }, [pasteText, buiCocXuat, onBuiCocXuatChange]);
+
+  /** Title có nút "Paste từ Excel" cho cột "Khối lượng" ở bảng Bụi cốc xuất. */
+  const renderBuiCocXuatTitle = () => {
+    const label = "Khối lượng, (tấn)";
+    if (!editable) return label;
+    return (
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
+        <span>{label}</span>
+        <Button
+          size="small"
+          type="primary"
+          ghost
+          icon={<SnippetsOutlined />}
+          title="Paste từ Excel"
+          style={{ lineHeight: 1, padding: "0 6px" }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setPasteOpen(true);
+            setPasteText("");
+          }}
+        />
+      </div>
+    );
+  };
 
   // Nhóm liên tiếp theo Cụm sản xuất để rowSpan cột Cụm (danh mục đã trả về đúng thứ tự).
   const cumSpans: { start: number; len: number }[] = [];
@@ -114,6 +201,99 @@ const TabSanLuongCoc = ({
 
   return (
     <div>
+      {isTP1 && (
+        <>
+          <Divider orientation="left" plain>
+            I. Sản lượng
+          </Divider>
+          <div className="overflow-x-auto">
+            <table className="border-collapse text-xs" style={{ width: 520 }}>
+              <thead>
+                <tr className="bg-gray-50">
+                  <th style={{ width: 200 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Hạng mục</th>
+                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Sản lượng, (tấn)</th>
+                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Lũy kế quy khô, (tấn)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="hover:bg-blue-50/50">
+                  <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">Bụi cốc đóng bao</td>
+                  <td className="border border-gray-300 p-0">
+                    <NumberCell
+                      value={toNumOrNull(buiCoc.sanLuongTrongCa)}
+                      disabled={!editable}
+                      onCommit={(v) => onBuiCocChange({ ...buiCoc, sanLuongTrongCa: v })}
+                    />
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{fmt(buiCoc.luyKeSanLuong)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <Divider orientation="left" plain>
+            II. Bụi cốc tồn
+          </Divider>
+          <div className="overflow-x-auto">
+            <table className="border-collapse text-xs" style={{ width: 520 }}>
+              <thead>
+                <tr className="bg-gray-50">
+                  <th style={{ width: 200 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Hạng mục</th>
+                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Tồn đầu kíp quy khô, (tấn)</th>
+                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Tồn cuối kíp quy khô, (tấn)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="hover:bg-blue-50/50">
+                  <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">Bụi cốc đóng bao</td>
+                  <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{fmt(buiCoc.tonDauKyQuyKho)}</td>
+                  <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{fmt(buiCoc.tonCuoiKyQuyKho)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <Divider orientation="left" plain>
+            III. Bụi cốc xuất
+          </Divider>
+          <div className="overflow-x-auto">
+            <table className="border-collapse text-xs" style={{ width: 520 }}>
+              <thead>
+                <tr className="bg-gray-50">
+                  <th style={{ width: 200 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Nơi nhận</th>
+                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">{renderBuiCocXuatTitle()}</th>
+                  <th style={{ width: 160 }} className="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">Lũy kế quy khô, (tấn)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {buiCocXuat.map((row) => (
+                  <tr key={row.key ?? row.noiNhanId} className="hover:bg-blue-50/50">
+                    <td className="border border-gray-300 px-2 py-1 text-center bg-gray-50">
+                      {row.noiNhanId != null ? noiNhanTenById.get(row.noiNhanId) ?? row.noiNhanId : "-"}
+                    </td>
+                    <td className="border border-gray-300 p-0">
+                      <NumberCell
+                        value={toNumOrNull(row.khoiLuong)}
+                        disabled={!editable}
+                        onCommit={(v) => row.noiNhanId != null && patchBuiCocXuat(row.noiNhanId, { khoiLuong: v })}
+                      />
+                    </td>
+                    <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{fmt(row.luyKeQuyKho)}</td>
+                  </tr>
+                ))}
+                {buiCocXuat.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="border border-gray-300 px-2 py-4 text-center text-gray-400">
+                      Chưa có danh mục Nơi nhận
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
       <Divider orientation="left" plain>
         Dập cốc
       </Divider>
@@ -291,6 +471,27 @@ const TabSanLuongCoc = ({
           </tbody>
         </table>
       </div>
+
+      <Modal
+        title="Paste dữ liệu - Khối lượng, (tấn)"
+        open={pasteOpen}
+        onOk={handlePasteConfirm}
+        onCancel={() => {
+          setPasteOpen(false);
+          setPasteText("");
+        }}
+        okText="Xác nhận"
+        cancelText="Hủy"
+        destroyOnClose
+      >
+        <Input.TextArea
+          autoFocus
+          value={pasteText}
+          onChange={(e) => setPasteText(e.target.value)}
+          placeholder="Paste dữ liệu từ Excel vào đây..."
+          rows={8}
+        />
+      </Modal>
     </div>
   );
 };

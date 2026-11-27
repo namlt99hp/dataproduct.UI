@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Button, Empty, Spin, Typography, message } from "antd";
 import {
   LcChatLuongCocApi,
@@ -28,7 +28,7 @@ interface TabChatLuongCocProps {
 }
 
 const th = "border border-gray-300 px-2 py-1 text-center font-medium text-gray-700 bg-gray-50";
-const td = "border border-gray-300 px-2 py-1 text-center";
+const td = "border border-gray-300 px-2 py-1 text-center bg-gray-50";
 const tdInput = "border border-gray-300 p-0 text-center";
 
 const toNum = (v: string | number | null | undefined): number | null =>

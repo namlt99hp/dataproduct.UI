@@ -1,23 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Empty, Spin, Typography, message } from "antd";
 import { LcTieuHaoApi, type DanhMucTieuHaoDto } from "../../services/LcTieuHaoApi";
 import { NumberCell } from "./LcExcelGridCells";
 import { thanhPhamToScope, type ThanhPham } from "./lcTabsConfig";
 
 /**
- * Vùng "Tiêu hao" — mỗi hạng mục trong danh mục (LC_TP_DanhMucTieuHao) là 1 dòng cố định,
- * gom thành từng bảng theo "Nhóm". Dữ liệu lưu vào bảng quan hệ riêng (LcTieuHaoApi), không qua
- * DataJson của phiếu.
- *
- * TP1.xlsx (dòng 364-372) và TP2.xlsx (dòng 251-259) có cột KHÁC NHAU (xem PhanTichLayout.md
- * dòng 53/77) nên tách dispatcher theo Scope, giống pattern TabChatLuongCoc/TabSuCo:
- * - TP1: Chỉ số đầu ca | Tổng nhà máy (nhập tay, lấy trên MES) | Đơn vị (nhãn .../tấn) | Lũy kế
- *   (CALCULATED). KHÔNG có Chỉ số cuối ca/Trong ca/cột số Tiêu hao-trên-tấn. Công thức gốc phân
- *   bổ theo 3 cụm (Cụm 1-2/Cụm 5/Cụm 3-4) tham chiếu ô trống trong file mẫu thật — bỏ, theo
- *   quyết định người dùng 2026-11-19 (xem SECTION 35 migration).
- * - TP2: Chỉ số đầu ca | Chỉ số cuối ca | Trong ca (nhập tay) | Lũy kế (CALCULATED) | Tiêu hao/
- *   tấn sản phẩm (CALCULATED = LuyKe ÷ LuyKe sản lượng cốc 10-80mm cùng kỳ).
- * Lũy kế/Tiêu hao-trên-tấn chỉ có giá trị SAU khi Lưu phiếu (backend tính, không tính live ở FE).
+ * Consumption tab with separate TP1 and TP2 layouts and formulas.
+ * TP1: Start reading and factory total are manual. Cluster 1-2/5 use K221/D221;
+ * Cluster 3-4 uses O221/D221; each is multiplied by factory total.
+ * TP1 cumulative uses factory total. TP2 in-shift value is manual; cumulative uses it.
+ * TP2 consumption per ton uses cumulative consumption / cumulative 10-80mm production,
+ * except template rows without formulas, which are manual.
  */
 
 export interface TieuHaoRow {
@@ -29,6 +22,9 @@ export interface TieuHaoRow {
   tongNhaMay?: string | number | null;
   luyKe?: string | number | null;
   tieuHaoTrenTan?: string | number | null;
+  cum12?: string | number | null;
+  cum5?: string | number | null;
+  cum34?: string | number | null;
 }
 
 interface TabTieuHaoProps {
@@ -139,7 +135,7 @@ interface TieuHaoTableProps {
   patchRow: (hangMucId: number, patch: Partial<TieuHaoRow>) => void;
 }
 
-type NumField = "chiSoDauCa" | "chiSoCuoiCa" | "trongCa" | "tongNhaMay";
+type NumField = "chiSoDauCa" | "chiSoCuoiCa" | "trongCa" | "tongNhaMay" | "tieuHaoTrenTan";
 
 function useNumberCell(editable: boolean, rowByHangMuc: Map<number, TieuHaoRow>, patchRow: TieuHaoTableProps["patchRow"]) {
   return (hm: DanhMucTieuHaoDto, field: NumField, onValue?: (row: TieuHaoRow, value: number | null) => void) => {
@@ -157,8 +153,7 @@ function useNumberCell(editable: boolean, rowByHangMuc: Map<number, TieuHaoRow>,
   };
 }
 
-// TP1.xlsx dòng 364-372: Hạng mục | Chỉ số đầu ca | Tổng nhà máy (nhập tay) | Đơn vị (nhãn) |
-// Lũy kế (đọc, CALCULATED).
+// TP1 cluster consumption values are calculated from the corresponding production share.
 function TieuHaoTp1Table({ items, editable, rowByHangMuc, patchRow }: TieuHaoTableProps) {
   const renderNumberCell = useNumberCell(editable, rowByHangMuc, patchRow);
 
@@ -166,34 +161,45 @@ function TieuHaoTp1Table({ items, editable, rowByHangMuc, patchRow }: TieuHaoTab
     <div className="w-full overflow-hidden">
       <table className="w-full table-fixed border-collapse text-xs">
         <colgroup>
-          <col style={{ width: "30%" }} />
-          <col style={{ width: "17%" }} />
-          <col style={{ width: "17%" }} />
-          <col style={{ width: "18%" }} />
-          <col style={{ width: "18%" }} />
+          <col style={{ width: "22%" }} />
+          <col style={{ width: "8%" }} />
+          <col style={{ width: "12%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "7%" }} />
+          <col style={{ width: "7%" }} />
         </colgroup>
         <thead>
           <tr className="bg-gray-50">
             <th className={th}>Hạng mục</th>
-            <th className={th}>Chỉ số đầu ca</th>
-            <th className={th}>Tổng nhà máy</th>
             <th className={th}>Đơn vị</th>
+            <th className={th}>Chỉ số đầu ca</th>
+            <th className={th}>Cụm 1-2</th>
+            <th className={th}>Cụm 5</th>
+            <th className={th}>Cụm 3-4</th>
+            <th className={th}>Tổng nhà máy</th>
+            <th className={th}>Đơn vị tiêu hao</th>
             <th className={th}>Lũy kế</th>
           </tr>
         </thead>
         <tbody>
           {items.map((hm) => (
             <tr key={hm.id} className="hover:bg-blue-50/50">
-              <td className="border border-gray-300 px-2 py-1">
+              <td className="border border-gray-300 px-2 py-1 bg-gray-50">
                 {hm.ten}
-                {hm.donVi ? <span className="text-gray-500"> ({hm.donVi})</span> : null}
               </td>
+              <td className="border border-gray-300 px-2 py-1 text-center text-gray-500 bg-gray-50">{hm.donVi || ""}</td>
               <td className="border border-gray-300 p-0 text-right">{renderNumberCell(hm, "chiSoDauCa")}</td>
+              <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{fmt(rowByHangMuc.get(hm.id)?.cum12)}</td>
+              <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{fmt(rowByHangMuc.get(hm.id)?.cum5)}</td>
+              <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">{fmt(rowByHangMuc.get(hm.id)?.cum34)}</td>
               <td className="border border-gray-300 p-0 text-right">{renderNumberCell(hm, "tongNhaMay")}</td>
-              <td className="border border-gray-300 px-2 py-1 text-center text-gray-500">
+              <td className="border border-gray-300 px-2 py-1 text-center text-gray-500 bg-gray-50">
                 {hm.donViTieuHao || ""}
               </td>
-              <td className="border border-gray-300 px-2 py-1 text-right">
+              <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">
                 {fmt(rowByHangMuc.get(hm.id)?.luyKe)}
               </td>
             </tr>
@@ -204,63 +210,55 @@ function TieuHaoTp1Table({ items, editable, rowByHangMuc, patchRow }: TieuHaoTab
   );
 }
 
-// TP2.xlsx dòng 251-259: Hạng mục | Chỉ số đầu ca | Chỉ số cuối ca | Trong ca (nhập tay) | Lũy kế
-// (đọc, CALCULATED) | Tiêu hao/tấn sản phẩm (đọc, CALCULATED) + Đơn vị.
+// TP2.xlsx dòng 251-259: Trong ca nhập tay trên EMS; các dòng có công thức tính từ lũy kế/10-80mm,
+// dòng không có công thức cho nhập tay (được đánh dấu từ danh mục API).
 function TieuHaoTp2Table({ items, editable, rowByHangMuc, patchRow }: TieuHaoTableProps) {
   const renderNumberCell = useNumberCell(editable, rowByHangMuc, patchRow);
-
-  // Sửa đầu ca / cuối ca thì gợi ý luôn "Trong ca" = cuối - đầu (vẫn sửa tay được).
-  const onChiSoChange = (row: TieuHaoRow, field: "chiSoDauCa" | "chiSoCuoiCa", val: number | null) => {
-    const next = { ...row, [field]: val };
-    const dau = toNumOrNull(next.chiSoDauCa);
-    const cuoi = toNumOrNull(next.chiSoCuoiCa);
-    const patch: Partial<TieuHaoRow> = { [field]: val };
-    if (dau !== null && cuoi !== null) patch.trongCa = Number((cuoi - dau).toFixed(2));
-    patchRow(row.hangMucId, patch);
-  };
 
   return (
     <div className="w-full overflow-hidden">
       <table className="w-full table-fixed border-collapse text-xs">
         <colgroup>
-          <col style={{ width: "24%" }} />
-          <col style={{ width: "14%" }} />
-          <col style={{ width: "14%" }} />
-          <col style={{ width: "14%" }} />
-          <col style={{ width: "14%" }} />
-          <col style={{ width: "20%" }} />
+          <col style={{ width: "19%" }} />
+          <col style={{ width: "8%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "12%" }} />
+          <col style={{ width: "17%" }} />
+          <col style={{ width: "11%" }} />
         </colgroup>
         <thead>
           <tr className="bg-gray-50">
             <th className={th}>Hạng mục</th>
+            <th className={th}>Đơn vị</th>
             <th className={th}>Chỉ số đầu ca</th>
             <th className={th}>Chỉ số cuối ca</th>
             <th className={th}>Trong ca</th>
             <th className={th}>Lũy kế</th>
             <th className={th}>Tiêu hao / tấn sản phẩm</th>
+            <th className={th}>Đơn vị</th>
           </tr>
         </thead>
         <tbody>
           {items.map((hm) => (
             <tr key={hm.id} className="hover:bg-blue-50/50">
-              <td className="border border-gray-300 px-2 py-1">
+              <td className="border border-gray-300 px-2 py-1 bg-gray-50">
                 {hm.ten}
-                {hm.donVi ? <span className="text-gray-500"> ({hm.donVi})</span> : null}
               </td>
-              <td className="border border-gray-300 p-0 text-right">
-                {renderNumberCell(hm, "chiSoDauCa", (row, value) => onChiSoChange(row, "chiSoDauCa", value))}
-              </td>
-              <td className="border border-gray-300 p-0 text-right">
-                {renderNumberCell(hm, "chiSoCuoiCa", (row, value) => onChiSoChange(row, "chiSoCuoiCa", value))}
-              </td>
+              <td className="border border-gray-300 px-2 py-1 text-center text-gray-500 bg-gray-50">{hm.donVi || ""}</td>
+              <td className="border border-gray-300 p-0 text-right">{renderNumberCell(hm, "chiSoDauCa")}</td>
+              <td className="border border-gray-300 p-0 text-right">{renderNumberCell(hm, "chiSoCuoiCa")}</td>
               <td className="border border-gray-300 p-0 text-right">{renderNumberCell(hm, "trongCa")}</td>
-              <td className="border border-gray-300 px-2 py-1 text-right">
+              <td className="border border-gray-300 px-2 py-1 text-right bg-gray-50">
                 {fmt(rowByHangMuc.get(hm.id)?.luyKe)}
               </td>
-              <td className="border border-gray-300 px-2 py-1 text-right">
-                {fmt(rowByHangMuc.get(hm.id)?.tieuHaoTrenTan)}
-                {hm.donViTieuHao ? <span className="px-1 text-gray-500">{hm.donViTieuHao}</span> : null}
+              <td className={`border border-gray-300 px-2 py-1 text-right ${hm.tieuHaoTrenTanNhapTay ? "" : "bg-gray-50"}`}>
+                {hm.tieuHaoTrenTanNhapTay
+                  ? renderNumberCell(hm, "tieuHaoTrenTan")
+                  : fmt(rowByHangMuc.get(hm.id)?.tieuHaoTrenTan)}
               </td>
+              <td className="border border-gray-300 px-2 py-1 text-center text-gray-500 bg-gray-50">{hm.donViTieuHao || ""}</td>
             </tr>
           ))}
         </tbody>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+﻿import { useEffect, useMemo } from "react";
 import { Button, Typography } from "antd";
 import { NumberCell, TextCell } from "./LcExcelGridCells";
 import type { ThanhPham } from "./lcTabsConfig";
@@ -38,7 +38,7 @@ import type { ThanhPham } from "./lcTabsConfig";
  */
 
 const th = "border border-gray-300 px-2 py-1 text-center font-medium text-gray-700 bg-gray-50";
-const td = "border border-gray-300 px-2 py-1 text-center";
+const td = "border border-gray-300 px-2 py-1 text-center bg-gray-50";
 const tdInput = "border border-gray-300 p-0 text-center";
 const dateTimeInputClass =
   "w-full border-0 bg-transparent px-1 py-0.5 text-xs outline-none focus:bg-blue-50 focus:ring-1 focus:ring-blue-400 disabled:bg-transparent disabled:text-gray-500";

@@ -12,6 +12,7 @@ import LcPhieuTabs from "../../../components/LC_BCSX_XNL/LcPhieuTabs";
 import { scopeToThanhPham, thanhPhamToScope, EMPTY_LC_PHIEU_TABLES, type LcPhieuTables } from "../../../components/LC_BCSX_XNL/lcTabsConfig";
 import { LcCapLieuSiloApi } from "../../../services/LcCapLieuSiloApi";
 import { LcPhoiTronApi } from "../../../services/LcPhoiTronApi";
+import { findPhoiTronCardsSaiTyLe, loaiLabel } from "../../../components/LC_BCSX_XNL/lcMockOptions";
 import { lcThapThanApi } from "../../../services/LCThapThanApi";
 import { LcSanLuongCocApi } from "../../../services/LcSanLuongCocApi";
 import { LcSiloCocTonApi } from "../../../services/LcSiloCocTonApi";
@@ -342,6 +343,15 @@ const TaoPhieuBaoCaoSanXuat_XNL = () => {
         if (!isCreatingNew || tables.phoiTron.length > 0) {
           try {
             await LcPhoiTronApi.save(targetId, tables.phoiTron);
+            const saiTyLeCards = findPhoiTronCardsSaiTyLe(tables.phoiTron);
+            if (saiTyLeCards.length > 0) {
+              const detail = saiTyLeCards
+                .map((c) => `Cụm ${c.cumThapMa} - ${loaiLabel(c.loaiPhoiTron)} #${c.thuTu}`)
+                .join(", ");
+              message.warning(
+                `Phối trộn: tổng Tỷ lệ kế hoạch hoặc Tỷ lệ quy khô thực tế khác 100% ở: ${detail}.`
+              );
+            }
           } catch (err) {
             console.error("Không thể lưu Phối trộn:", err);
             message.error("Đã lưu phiếu nhưng lưu dữ liệu Phối trộn thất bại, vui lòng kiểm tra lại.");

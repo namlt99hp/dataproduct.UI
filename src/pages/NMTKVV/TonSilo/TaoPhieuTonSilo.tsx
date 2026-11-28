@@ -766,6 +766,21 @@ const TaoPhieuTonSilo = () => {
   const getFormData = useCallback(async () => {
     const userInfo = getUserInfo();
     const formData = await form.validateFields();
+
+    // Các dòng được mở nhập doAmText phải có giá trị trước khi lưu
+    const missingDoAm = tableData.filter(
+      (row) =>
+        firstXuatRowByNvlSet.has(row.key) &&
+        (row.doAmText === "" || row.doAmText == null),
+    );
+    if (missingDoAm.length > 0) {
+      const labels = missingDoAm
+        .map((r) => r.nguyenLieu || r.maSilo || "?")
+        .join(", ");
+      message.error(`Chưa nhập Độ ẩm (%) cho: ${labels}`);
+      throw new Error("Chưa nhập đủ Độ ẩm");
+    }
+
     const pheDuyetFlow = config.signatures.map((s: any) => ({
       capDuyet: s.capDuyet,
       maKyDuyet: s.key,
@@ -796,7 +811,7 @@ const TaoPhieuTonSilo = () => {
       pheDuyet: pheDuyetFlow,
       prefix: config.prefix,
     };
-  }, [getUserInfo, form, config, tableData]);
+  }, [getUserInfo, form, config, tableData, firstXuatRowByNvlSet]);
 
   const saveTonSiloRows = useCallback(
     async (phieuId?: string) => {

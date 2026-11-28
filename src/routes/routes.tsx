@@ -107,6 +107,7 @@ import QuanLyTaiKhoan from "../pages/Settings/QuanLyTaiKhoan";
 import ThongKePhieuCTD from "../pages/NMCTD/ThongKe/ThongKePhieuCTD";
 import ThongKePhieuLG from "../pages/NMLG/ThongKe/ThongKePhieuLG";
 import PhanBoDuLieuPage from "../pages/NMLG/PhanBoDuLieu/PhanBoDuLieuPage";
+import ThongKePhieuTKVV from "../pages/NMTKVV/ThongKe/ThongKePhieuTKVV";
 import BienBanSanLuongTKVV from "../pages/NMTKVV/BienBanSanLuong/BienBanSanLuong";
 import TaoPhieuBienBanSanLuongTKVV from "../pages/NMTKVV/BienBanSanLuong/TaoPhieuBienBanSanLuong";
 import ChiTietBienBanSanLuongTKVV from "../pages/NMTKVV/BienBanSanLuong/ChiTietBienBanSanLuong";
@@ -1662,6 +1663,16 @@ export const routes = [
           <RequireAuth>
             <RequireRole allowedRoles={["admin", "user"]}>
               <ThongKePhieuCTD />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "thongkephieutkvv",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <ThongKePhieuTKVV />
             </RequireRole>
           </RequireAuth>
         ),

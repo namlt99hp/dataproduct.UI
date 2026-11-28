@@ -1524,6 +1524,14 @@ export const menuConfig = [
               </Tooltip>
             ),
           },
+          {
+            key: "sub5-tkvv-tk",
+            label: (
+              <Tooltip title="Thống kê Phiếu TKVV">
+                <NavLink to="/thongkephieutkvv">Thống kê Phiếu TKVV</NavLink>
+              </Tooltip>
+            ),
+          },
         ],
       },
     ],

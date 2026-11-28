@@ -21,13 +21,17 @@ import {
 } from "../utils/constants/TrangThaiPhieuConstant";
 import { PhieuActionButtonKeys } from "../utils/constants/PhieuActionButtonKeys";
 
-// Các biên bản LGNL cho phép Xuất Excel ngay khi Đã gửi (trạng thái 1), không cần
-// đợi Hoàn thành/Đã chốt như các biên bản khác — theo yêu cầu nghiệp vụ riêng cho
-// Nạp liệu lò cao, Tồn silo lò cao, Phun than lò cao.
+// Các biên bản cho phép Xuất Excel ngay khi Đã gửi (trạng thái 1), không cần
+// đợi Hoàn thành/Đã chốt như các biên bản khác.
+// - LGNL: Nạp liệu, Tồn silo, Phun than lò cao — theo yêu cầu nghiệp vụ riêng.
+// - TKVV: Tồn silo, BCSL chi phí, BB sản lượng — cho phép xuất ở mọi trạng thái.
 const MABM_EXPORT_EXCEL_KHI_DA_GUI = [
   "NMLG_BM_NapLieuLoCao",
   "NMLG_BM_TonSiLoLoCao",
   "NMLG_NK_VHPTLC",
+  "TKVV_TONSILO",
+  "TKVV_BC_SanLuongChiPhi",
+  "TKVV_BB_SanLuong",
 ];
 
 export interface PhieuActionButton {
@@ -1103,8 +1107,7 @@ export const phieuActionService = {
 
     // ========== NÚT XUẤT EXCEL Phiếu ==========
     // Mặc định: chỉ Hoàn thành / Đã chốt (như Xuất PDF).
-    // Riêng 3 biên bản LGNL (Nạp liệu, Tồn silo, Phun than lò cao): cho xuất thêm ở
-    // trạng thái Đã gửi, theo yêu cầu nghiệp vụ riêng của nhóm biên bản này.
+    // Các biên bản trong MABM_EXPORT_EXCEL_KHI_DA_GUI cho xuất thêm ở trạng thái Đã gửi.
     const choXuatExcelKhiDaGui =
       tinhTrang === TrangThaiPhieuConst.DaGui &&
       !!phieuMaBm &&

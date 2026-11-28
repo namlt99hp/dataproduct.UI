@@ -763,22 +763,24 @@ const TaoPhieuTonSilo = () => {
     setTableData((prev) => prev.filter((_, i) => i !== rowIdx));
   }, []);
 
-  const getFormData = useCallback(async () => {
+  const getFormData = useCallback(async (actionKey?: string) => {
     const userInfo = getUserInfo();
     const formData = await form.validateFields();
 
-    // Các dòng được mở nhập doAmText phải có giá trị trước khi lưu
-    const missingDoAm = tableData.filter(
-      (row) =>
-        firstXuatRowByNvlSet.has(row.key) &&
-        (row.doAmText === "" || row.doAmText == null),
-    );
-    if (missingDoAm.length > 0) {
-      const labels = missingDoAm
-        .map((r) => r.nguyenLieu || r.maSilo || "?")
-        .join(", ");
-      message.error(`Chưa nhập Độ ẩm (%) cho: ${labels}`);
-      throw new Error("Chưa nhập đủ Độ ẩm");
+    // Chỉ check độ ẩm khi Lưu hoặc Lưu và Gửi
+    if (actionKey === "save" || actionKey === "saveAndSend") {
+      const missingDoAm = tableData.filter(
+        (row) =>
+          firstXuatRowByNvlSet.has(row.key) &&
+          (row.doAmText === "" || row.doAmText == null),
+      );
+      if (missingDoAm.length > 0) {
+        const labels = missingDoAm
+          .map((r) => r.nguyenLieu || r.maSilo || "?")
+          .join(", ");
+        message.error(`Chưa nhập Độ ẩm (%) cho: ${labels}`);
+        throw new Error("Chưa nhập đủ Độ ẩm");
+      }
     }
 
     const pheDuyetFlow = config.signatures.map((s: any) => ({

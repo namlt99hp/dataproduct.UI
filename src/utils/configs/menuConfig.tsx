@@ -207,6 +207,52 @@ export const menuConfig = [
           },
         ],
       },
+      {
+        key: "sub1-6",
+        label: "NM.LC",
+        children: [
+          {
+            key: "sub1-6-1",
+            label: (
+              <Tooltip title="LC - Quản lý Silo than">
+                <NavLink to="/lc-silo">LC - Silo than</NavLink>
+              </Tooltip>
+            ),
+          },
+          {
+            key: "sub1-6-2",
+            label: (
+              <Tooltip title="LC - Quản lý Cụm tháp than">
+                <NavLink to="/lc-cumthap">LC - Cụm tháp than</NavLink>
+              </Tooltip>
+            ),
+          },
+          {
+            key: "sub1-6-3",
+            label: (
+              <Tooltip title="LC - Quản lý Silo tồn + setup công thức">
+                <NavLink to="/lc-siloton">LC - Silo tồn</NavLink>
+              </Tooltip>
+            ),
+          },
+          {
+            key: "sub1-6-4",
+            label: (
+              <Tooltip title="LC - Quản lý Nơi nhận vùng Cấp cốc">
+                <NavLink to="/lc-xuatcapdanhmuc">LC - Nơi nhận Cấp cốc</NavLink>
+              </Tooltip>
+            ),
+          },
+          {
+            key: "sub1-6-5",
+            label: (
+              <Tooltip title="LC - Quản lý Nơi nhận vùng Bụi cốc (tab Tháp/Phễu, TP1)">
+                <NavLink to="/lc-buicocnoinhan">LC - Nơi nhận Bụi cốc</NavLink>
+              </Tooltip>
+            ),
+          },
+        ],
+      }
     ],
   },
   {
@@ -617,8 +663,23 @@ export const menuConfig = [
               </Tooltip>
             ),
           },
-        ],
+        ]
       },
+      {
+        key: "sub2-lc",
+        label: "NM.Luyện Cốc",
+        children: [
+          {
+            key: "sub2-lc-1",
+            maBM: BM_CONFIG.LC.LC_BCSX_XNL_TP,
+            label: (
+              <Tooltip title="BBBC Xưởng Nguyên liệu">
+                <NavLink to="/baocaosanxuat_xnl">Sổ theo dõi XNT Silo</NavLink>
+              </Tooltip>
+            ),
+          },
+        ]
+      }
     ],
   },
   {
@@ -960,6 +1021,21 @@ export const menuConfig = [
           },
         ],
       },
+      {
+        key: "sub3-lc",
+        label: "NM.Luyện Cốc",
+        children: [
+          {
+            key: "sub3-lc-1",
+            maBM: BM_CONFIG.LC.LC_BCSX_XNL_TP,
+            label: (
+              <Tooltip title="BBBC Xưởng Nguyên liệu">
+                <NavLink to="/viecdentoi/baocaosanxuat_xnl">Sổ theo dõi XNT Silo</NavLink>
+              </Tooltip>
+            ),
+          },
+        ]
+      }
     ],
   },
   {
@@ -1277,6 +1353,21 @@ export const menuConfig = [
           },
         ],
       },
+      {
+        key: "sub5-lc",
+        label: "NM.Luyện Cốc",
+        children: [
+          {
+            key: "sub3-lc-1",
+            maBM: BM_CONFIG.LC.LC_BCSX_XNL_TP,
+            label: (
+              <Tooltip title="BBBC Xưởng Nguyên liệu">
+                <NavLink to="/xemphieu/baocaosanxuat_xnl">Sổ theo dõi XNT Silo</NavLink>
+              </Tooltip>
+            ),
+          },
+        ]
+      }
     ],
   },
   {

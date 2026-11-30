@@ -76,6 +76,11 @@ import BienBanSanLuongKCS from "../pages/NMCTD/BienBanSanLuongKCS/BienBanSanLuon
 import TaoPhieuBienBanSanLuongKCS from "../pages/NMCTD/BienBanSanLuongKCS/TaoPhieuBienBanSanLuongKCS";
 import ChiTietBienBanSanLuongKCS from "../pages/NMCTD/BienBanSanLuongKCS/ChiTietBienBanSanLuongKCS";
 import QuanLySilo from "../pages/KhoDuLieu/NM.HRC2/Silo";
+import QuanLyLcSilo from "../pages/KhoDuLieu/NM.LC/Silo";
+import QuanLyLcCumThap from "../pages/KhoDuLieu/NM.LC/CumThap";
+import QuanLyLcSiloTon from "../pages/KhoDuLieu/NM.LC/SiloTon";
+import QuanLyLcXuatCapDanhMuc from "../pages/KhoDuLieu/NM.LC/XuatCapDanhMuc";
+import QuanLyBuiCocNoiNhan from "../pages/KhoDuLieu/NM.LC/BuiCocNoiNhan";
 import ThongKeHRC2 from "../pages/NM.HRC2/ThongKe/ThongKeHRC2";
 import NapLieuLoCao from "../pages/NMLG/NapLieuLoCao/NapLieuLoCao";
 import TaoPhieuNapLieuLoCao from "../pages/NMLG/NapLieuLoCao/TaoPhieuNapLieuLoCao";
@@ -119,6 +124,9 @@ import TonSiloTKVV from "../pages/NMTKVV/TonSilo/TonSilo";
 import TaoPhieuTonSiloTKVV from "../pages/NMTKVV/TonSilo/TaoPhieuTonSilo";
 import ChiTietTonSiloTKVV from "../pages/NMTKVV/TonSilo/ChiTietTonSilo";
 import PhuLieuHRC1 from "../pages/KhoDuLieu/NM.HRC1/PhuLieuHRC1";
+import BaoCaoSanXuat_XNL from "../pages/NM.LC/BCSX_XNL/BaoCaoSanXuat_XNL";
+import TaoPhieuBaoCaoSanXuat_XNL from "../pages/NM.LC/BCSX_XNL/TaoPhieuBaoCaoSanXuat_XNL";
+import ChiTietBaoCaoSanXuat_XNL from "../pages/NM.LC/BCSX_XNL/ChiTietBaoCaoSanXuat_XNL";
 import CanBangNL from "../pages/KhoDuLieu/CanBangNL/CanBangNL";
 
 export const routes = [
@@ -448,6 +456,56 @@ export const routes = [
           <RequireAuth>
             <RequireRole allowedRoles={["admin", "user"]}>
               <ChiTietTieuHaoNauLuyen_BOF />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "baocaosanxuat_xnl",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <BaoCaoSanXuat_XNL />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "viecdentoi/baocaosanxuat_xnl",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <BaoCaoSanXuat_XNL type="viecdentoi" />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "xemphieu/baocaosanxuat_xnl",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <BaoCaoSanXuat_XNL type="xemphieu" />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "taophieubaocaosanxuat_xnl",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <TaoPhieuBaoCaoSanXuat_XNL />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "chitietbaocaosanxuat_xnl",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <ChiTietBaoCaoSanXuat_XNL />
             </RequireRole>
           </RequireAuth>
         ),
@@ -1213,6 +1271,56 @@ export const routes = [
           <RequireAuth>
             <RequireRole allowedRoles={["admin", "user"]}>
               <QuanLySilo />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "lc-silo",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <QuanLyLcSilo />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "lc-cumthap",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <QuanLyLcCumThap />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "lc-siloton",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <QuanLyLcSiloTon />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "lc-buicocnoinhan",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <QuanLyBuiCocNoiNhan />
+            </RequireRole>
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "lc-xuatcapdanhmuc",
+        element: (
+          <RequireAuth>
+            <RequireRole allowedRoles={["admin", "user"]}>
+              <QuanLyLcXuatCapDanhMuc />
             </RequireRole>
           </RequireAuth>
         ),

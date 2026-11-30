@@ -65,5 +65,8 @@ export const BM_CONFIG = {
         QTRI_MaVatTu:      'QTRI_MaVatTu',
         QTRI_DonTrongPhoi: 'QTRI_DonTrongPhoi',
     },
+    LC: {
+        LC_BCSX_XNL_TP: 'LC_BCSX_XNL_TP'
+    }
 }
 

@@ -20,7 +20,6 @@ import { LcXuatCapApi } from "../../../services/LcXuatCapApi";
 import { LcTieuHaoApi } from "../../../services/LcTieuHaoApi";
 import { LcChatLuongCocApi, LcCoHatCocApi } from "../../../services/LcChatLuongCocApi";
 import { LcNhanSuSuCoApi } from "../../../services/LcNhanSuSuCoApi";
-import { LcChotLuyKeApi } from "../../../services/LcChotLuyKeApi";
 
 /**
  * Trang Tạo / thao tác phiếu "Báo cáo sản xuất Xưởng Nguyên liệu" — dùng chung TP1/TP2.
@@ -46,7 +45,6 @@ const TaoPhieuBaoCaoSanXuat_XNL = () => {
   );
   const [loading, setLoading] = useState(false);
   const [refreshLoading, setRefreshLoading] = useState(false);
-  const [chotLuyKeLoading, setChotLuyKeLoading] = useState(false);
   const [soPhieu, setSoPhieu] = useState("");
   const [phieuInfo, setPhieuInfo] = useState<{
     tinhTrang?: number;
@@ -521,30 +519,6 @@ const TaoPhieuBaoCaoSanXuat_XNL = () => {
     }
   }, [idphieu]);
 
-  /**
-   * "Chốt lũy kế" — từ phiên NGAY SAU phiếu này, lũy kế của cả 8 chuỗi trong module LC (Cấp
-   * liệu & Silo, Phối trộn, Cấp cốc, Dập cốc/Cốc chuyển, Tháp/Phễu, Bụi cốc xuất) bắt đầu lại
-   * từ 0 thay vì chờ đúng mốc lịch Ca1/ngày1. Vì lũy kế là snapshot nối tiếp, BE sẽ CASCADE
-   * tính lại mọi phiếu cùng Thành phẩm đã lưu SAU phiếu này (xem LC_ChotLuyKeRepository) — hành
-   * động không thể hoàn tác bằng 1 nút bấm khác, chỉ có thể chốt tiếp 1 mốc mới.
-   */
-  const handleChotLuyKe = useCallback(async () => {
-    if (!idphieu) return;
-    const userInfo = getUserInfo();
-    setChotLuyKeLoading(true);
-    try {
-      const res = await LcChotLuyKeApi.chotLuyKe(idphieu, userInfo?.tenNgan ?? null);
-      message.success(
-        `Đã chốt lũy kế tại phiếu này — đã tính lại ${res.soPhieuDaTinhLai} phiếu sau đó.`
-      );
-    } catch (err: any) {
-      console.error("Chốt lũy kế thất bại:", err);
-      message.error(err?.message || "Không thể chốt lũy kế.");
-    } finally {
-      setChotLuyKeLoading(false);
-    }
-  }, [idphieu, getUserInfo]);
-
   const actionButtons = useMemo(() => {
     const userInfo = getUserInfo();
     const buttons = phieuActionService.getActionButtons({
@@ -628,18 +602,6 @@ const TaoPhieuBaoCaoSanXuat_XNL = () => {
                 <Button loading={refreshLoading}>Làm mới</Button>
               </Popconfirm>
             )}
-            <Popconfirm
-              title="Chốt lũy kế tại phiếu này?"
-              description="Từ phiên NGAY SAU phiếu này, lũy kế (Cấp liệu & Silo, Phối trộn, Cấp cốc, Dập cốc/Cốc chuyển, Tháp/Phễu, Bụi cốc xuất) sẽ bắt đầu lại từ 0, không chờ mốc Ca1/ngày1. Hệ thống sẽ tính lại mọi phiếu cùng Thành phẩm đã lưu SAU phiếu này — KHÔNG thể hoàn tác bằng 1 nút, chỉ có thể chốt tiếp 1 mốc mới. Nếu có phiếu Hoàn thành/Đã chốt nằm sau mốc này, hành động sẽ bị chặn."
-              okText="Chốt lũy kế"
-              okButtonProps={{ danger: true }}
-              cancelText="Hủy"
-              onConfirm={handleChotLuyKe}
-            >
-              <Button danger loading={chotLuyKeLoading}>
-                Chốt lũy kế
-              </Button>
-            </Popconfirm>
           </div>
         )}
 

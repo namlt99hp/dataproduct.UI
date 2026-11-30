@@ -174,6 +174,13 @@ export const LcXuatCapApi = {
     return toSlot(res);
   },
 
+  /** "Đồng bộ" — cập nhật KhoiLuongGan/DoAmGan của 1 dòng đã gán theo số liệu BBGN mới nhất
+   *  (phát hiện lệch sau khi "Làm mới"), thay cho thao tác Bỏ gán rồi gán lại tay. */
+  dongBoGan: async (idXuatCapNguon: number, khoiLuongGan: number | null, doAmGan: number | null): Promise<XuatCapSlot> => {
+    const res = (await apiService.put(`/api/LC_XuatCap/gan/${idXuatCapNguon}/dong-bo`, { khoiLuongGan, doAmGan })) as BackendSlot;
+    return toSlot(res);
+  },
+
   /** "Làm mới" — tính lại Trong ca/Lũy kế của các dòng ĐÃ CÓ theo dữ liệu MỚI NHẤT của kíp
    *  liền trước (không gửi dữ liệu đang nhập ở FE lên, không đổi Khối lượng ẩm/Độ ẩm/Tỷ khối). */
   refreshTuCaTruoc: async (idPhieu: string): Promise<XuatCapSlot[]> => {

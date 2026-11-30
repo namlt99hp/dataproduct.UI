@@ -163,6 +163,14 @@ const CA_LABELS: Record<number, string> = { 1: "Ca ngày", 2: "Ca đêm" };
 
 const slotLabel = (s: XuatCapSlot) => `${s.noiNhan}${s.chiTietLo ? " – " + s.chiTietLo : ""} (${s.tenCan})`;
 
+// So sánh số liệu BBGN hiện tại (sau "Làm mới") với số liệu đã chụp lúc gán (KhoiLuongGan/
+// DoAmGan) — null khác có giá trị cũng tính là đã đổi.
+const ganSoLieuDaDoi = (a: number | null, b: number | null): boolean => {
+  if (a == null && b == null) return false;
+  if (a == null || b == null) return true;
+  return Math.abs(a - b) > 0.0005;
+};
+
 const getErrMsg = (err: unknown, fallback: string): string =>
   (typeof err === "object" && err != null && "message" in err && typeof (err as { message?: unknown }).message === "string"
     ? (err as { message: string }).message
@@ -239,6 +247,16 @@ const TabXuatCapCoc = ({ editable, thanhPham, idPhieu, ngaySX, caPhieu, slots, o
   const cumSanXuatSelectOptions = useMemo(() => cumSanXuatOptions.map((c) => ({ value: c.id, label: c.ten })), [cumSanXuatOptions]);
 
   const assignedCtBbgnIds = useMemo(() => new Set(slots.flatMap((s) => s.nguon.map((n) => n.idCtBbgn))), [slots]);
+
+  // CHỈ hiển thị Phòng ban thực tế có trong nguồn BBGN vừa tải (handleLamMoiNguon), không phải
+  // toàn bộ danh mục Phòng ban (phongBanOptions) — tránh dư thừa lựa chọn không khớp dữ liệu.
+  const phongBanOptionsFromNguon = useMemo(() => {
+    const map = new Map<number, string>();
+    nguonBbgn.forEach((r) => {
+      if (r.idPhongBanBn != null) map.set(r.idPhongBanBn, r.tenPhongBanBn || `#${r.idPhongBanBn}`);
+    });
+    return Array.from(map, ([value, label]) => ({ value, label }));
+  }, [nguonBbgn]);
 
   // Bảng hiển thị TOÀN BỘ layout (mọi Nơi nhận×Chi tiết của Scope, kể cả slot ảo `id===0` chưa ai
   // nhập/gán) để theo dõi Lũy kế liên tục theo ca (xem SỬA 2026-11-02 tiếp, đầu file — BE đã trả
@@ -427,6 +445,24 @@ const TabXuatCapCoc = ({ editable, thanhPham, idPhieu, ngaySX, caPhieu, slots, o
     } catch (err: unknown) {
       console.error("Bỏ gán thất bại:", err);
       message.error(getErrMsg(err, "Không thể bỏ gán."));
+    } finally {
+      setGanKey(null);
+    }
+  };
+
+  // "Đồng bộ" — cập nhật KhoiLuongGan/DoAmGan của dòng đã gán theo số liệu BBGN mới nhất (vừa
+  // "Làm mới"), thay cho thao tác Bỏ gán rồi gán lại tay.
+  const handleDongBoGan = async (nguon: XuatCapNguon, row: XuatCapNguonBbgn) => {
+    if (!idPhieu) return;
+    setGanKey(nguon.idCtBbgn);
+    try {
+      await LcXuatCapApi.dongBoGan(nguon.id, row.khoiLuongBg, row.doAmW);
+      const fresh = await LcXuatCapApi.getByPhieu(idPhieu);
+      onChange(fresh);
+      message.success("Đã đồng bộ số liệu đã gán theo BBGN mới nhất.");
+    } catch (err: unknown) {
+      console.error("Đồng bộ nguồn đã gán thất bại:", err);
+      message.error(getErrMsg(err, "Không thể đồng bộ."));
     } finally {
       setGanKey(null);
     }
@@ -652,14 +688,51 @@ const TabXuatCapCoc = ({ editable, thanhPham, idPhieu, ngaySX, caPhieu, slots, o
     { key: "xoa", label: "Xóa cả khối Loại cốc khỏi phiếu này", danger: true, onClick: () => handleRemoveLoaiCoc(s) },
   ];
 
+  // Dòng Nguồn đã gán (trong LC_XuatCapNguon của slot) ứng với 1 dòng BBGN — dùng để so sánh số
+  // liệu hiện tại (sau "Làm mới") với số liệu đã chụp lúc gán.
+  const findGanNguonRow = (idCtBbgn: number): XuatCapNguon | undefined =>
+    slots.flatMap((s) => s.nguon).find((n) => n.idCtBbgn === idCtBbgn);
+
   const nguonColumns = [
     // { title: "Số phiếu BBGN", dataIndex: "soPhieu", key: "soPhieu", width: 130 },
-    { title: "Xưởng/Phòng ban nhận", key: "noiNhan", width: 170, render: (_: unknown, r: XuatCapNguonBbgn) => [r.tenXuongBn, r.tenPhongBanBn].filter(Boolean).join(" / ") || "-" },
+    { title: "Xưởng/Phòng ban nhận", key: "noiNhan", width: 300, render: (_: unknown, r: XuatCapNguonBbgn) => [r.tenXuongBn, r.tenPhongBanBn].filter(Boolean).join(" / ") || "-" },
     { title: "Vật tư", dataIndex: "tenVatTu", key: "tenVatTu" },
     { title: "Mã lô", dataIndex: "maLo", key: "maLo", width: 100 },
-    { title: "Khối lượng ẩm (BG)", dataIndex: "khoiLuongBg", key: "khoiLuongBg", width: 120 },
-    { title: "Độ ẩm", dataIndex: "doAmW", key: "doAmW", width: 90 },
-    { title: "Quy khô (BG)", dataIndex: "klQuyKhoBg", key: "klQuyKhoBg", width: 110 },
+    {
+      title: "Khối lượng ẩm (BG)",
+      dataIndex: "khoiLuongBg",
+      key: "khoiLuongBg",
+      width: 80,
+      render: (v: number | null, row: XuatCapNguonBbgn) => {
+        const nguonRow = findGanNguonRow(row.idCtBbgn);
+        const daDoi = !!nguonRow && ganSoLieuDaDoi(v, nguonRow.khoiLuongGan);
+        return daDoi ? (
+          <Tooltip title={`Lúc gán: ${nguonRow!.khoiLuongGan ?? "-"}`}>
+            <Typography.Text type="warning" strong>{v ?? "-"}</Typography.Text>
+          </Tooltip>
+        ) : (
+          v ?? "-"
+        );
+      },
+    },
+    {
+      title: "Độ ẩm",
+      dataIndex: "doAmW",
+      key: "doAmW",
+      width: 70,
+      render: (v: number | null, row: XuatCapNguonBbgn) => {
+        const nguonRow = findGanNguonRow(row.idCtBbgn);
+        const daDoi = !!nguonRow && ganSoLieuDaDoi(v, nguonRow.doAmGan);
+        return daDoi ? (
+          <Tooltip title={`Lúc gán: ${nguonRow!.doAmGan ?? "-"}`}>
+            <Typography.Text type="warning" strong>{v ?? "-"}</Typography.Text>
+          </Tooltip>
+        ) : (
+          v ?? "-"
+        );
+      },
+    },
+    { title: "Quy khô (BG)", dataIndex: "klQuyKhoBg", key: "klQuyKhoBg", width: 80 },
     {
       title: "Ghi chú (BBGN)",
       dataIndex: "ghiChu",
@@ -677,18 +750,31 @@ const TabXuatCapCoc = ({ editable, thanhPham, idPhieu, ngaySX, caPhieu, slots, o
     {
       title: "Gán vào ô",
       key: "gan",
-      width: 460,
+      width: 450,
       render: (_: unknown, row: XuatCapNguonBbgn) => {
         const da = assignedCtBbgnIds.has(row.idCtBbgn);
         if (da) {
           const slot = slots.find((s) => s.nguon.some((n) => n.idCtBbgn === row.idCtBbgn));
           const nguonRow = slot?.nguon.find((n) => n.idCtBbgn === row.idCtBbgn);
+          const daDoi = !!nguonRow && (ganSoLieuDaDoi(row.khoiLuongBg, nguonRow.khoiLuongGan) || ganSoLieuDaDoi(row.doAmW, nguonRow.doAmGan));
           return (
             <Space>
               <Tag color="green">{slot ? slotLabel(slot) : "Đã gán"}</Tag>
+              {daDoi && nguonRow && (
+                <Tooltip
+                  title={`Lúc gán: ${nguonRow.khoiLuongGan ?? "-"} kg, ẩm ${nguonRow.doAmGan ?? "-"}%. Hiện tại (làm mới): ${row.khoiLuongBg ?? "-"} kg, ẩm ${row.doAmW ?? "-"}%.`}
+                >
+                  <Tag color="warning">Số liệu đã đổi</Tag>
+                </Tooltip>
+              )}
               {editable && nguonRow && (
                 <Button size="small" danger loading={ganKey === row.idCtBbgn} onClick={() => handleBoGan(nguonRow)}>
                   Bỏ gán
+                </Button>
+              )}
+              {editable && daDoi && nguonRow && (
+                <Button size="small" loading={ganKey === row.idCtBbgn} onClick={() => handleDongBoGan(nguonRow, row)}>
+                  Đồng bộ
                 </Button>
               )}
             </Space>
@@ -718,9 +804,9 @@ const TabXuatCapCoc = ({ editable, thanhPham, idPhieu, ngaySX, caPhieu, slots, o
               size="small"
               showSearch
               allowClear
-              style={{ width: 130 }}
+              style={{ width: 160 }}
               placeholder="Phòng ban (gợi ý)"
-              options={phongBanOptions}
+              options={phongBanOptionsFromNguon}
               disabled={!editable}
               filterOption={(input, option) => (option?.label as string)?.toLowerCase().includes(input.toLowerCase())}
               value={chosenPhongBan}

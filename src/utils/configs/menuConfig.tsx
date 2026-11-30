@@ -208,11 +208,11 @@ export const menuConfig = [
         ],
       },
       {
-        key: "sub1-6",
+        key: "sub1-7",
         label: "NM.LC",
         children: [
           {
-            key: "sub1-6-1",
+            key: "sub1-7-1",
             label: (
               <Tooltip title="LC - Quản lý Silo than">
                 <NavLink to="/lc-silo">LC - Silo than</NavLink>
@@ -220,7 +220,7 @@ export const menuConfig = [
             ),
           },
           {
-            key: "sub1-6-2",
+            key: "sub1-7-2",
             label: (
               <Tooltip title="LC - Quản lý Cụm tháp than">
                 <NavLink to="/lc-cumthap">LC - Cụm tháp than</NavLink>
@@ -228,7 +228,7 @@ export const menuConfig = [
             ),
           },
           {
-            key: "sub1-6-3",
+            key: "sub1-7-3",
             label: (
               <Tooltip title="LC - Quản lý Silo tồn + setup công thức">
                 <NavLink to="/lc-siloton">LC - Silo tồn</NavLink>
@@ -236,7 +236,7 @@ export const menuConfig = [
             ),
           },
           {
-            key: "sub1-6-4",
+            key: "sub1-7-4",
             label: (
               <Tooltip title="LC - Quản lý Nơi nhận vùng Cấp cốc">
                 <NavLink to="/lc-xuatcapdanhmuc">LC - Nơi nhận Cấp cốc</NavLink>
@@ -244,7 +244,7 @@ export const menuConfig = [
             ),
           },
           {
-            key: "sub1-6-5",
+            key: "sub1-7-5",
             label: (
               <Tooltip title="LC - Quản lý Nơi nhận vùng Bụi cốc (tab Tháp/Phễu, TP1)">
                 <NavLink to="/lc-buicocnoinhan">LC - Nơi nhận Bụi cốc</NavLink>
@@ -1358,7 +1358,7 @@ export const menuConfig = [
         label: "NM.Luyện Cốc",
         children: [
           {
-            key: "sub3-lc-1",
+            key: "sub5-lc-1",
             maBM: BM_CONFIG.LC.LC_BCSX_XNL_TP,
             label: (
               <Tooltip title="BBBC Xưởng Nguyên liệu">

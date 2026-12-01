@@ -108,6 +108,36 @@ const TaoPhieuBaoCaoSanXuat_XNL = () => {
         NgaySX: data.NgaySX ? dayjs(data.NgaySX, "YYYY-MM-DD") : null,
       });
 
+      // Đồng bộ select cấp duyệt 0 theo đúng luồng:
+      // - Nếu server trả về `nguoiTaoId` => set capduyet 0 = `nguoiTaoId`
+      // - Nếu server chưa có `nguoiTaoId` và phiếu đang ở trạng thái DangLuu(0) => coi như phiếu tạo tự động => set capduyet 0 = currentUser
+      const nguoiTaoIdFromRes = (res as any)?.nguoiTaoId ?? null;
+      const hasNguoiTaoIdFromRes = nguoiTaoIdFromRes != null && Number(nguoiTaoIdFromRes) > 0;
+
+      const cap0Signatures = config.signatures.filter((s: any) => s.isChon && s.capduyet === 0);
+
+      if (cap0Signatures.length > 0) {
+        const overrideFields: Record<string, any> = {};
+        const tinhTrangRes = (res as any)?.tinhTrang ?? 0;
+        if (
+          tinhTrangRes === TrangThaiPhieuConst.DangLuu ||
+          tinhTrangRes === TrangThaiPhieuConst.DaThuHoi ||
+          tinhTrangRes === TrangThaiPhieuConst.HieuChinh
+        ) {
+          const currentUserInfo = getUserInfo();
+          cap0Signatures.forEach((sig: any) => {
+            overrideFields[sig.key] = currentUserInfo?.iD_TaiKhoan ?? null;
+          });
+        } else if (hasNguoiTaoIdFromRes) {
+          cap0Signatures.forEach((sig: any) => {
+            overrideFields[sig.key] = nguoiTaoIdFromRes;
+          });
+        }
+        if (Object.keys(overrideFields).length > 0) {
+          form.setFieldsValue(overrideFields);
+        }
+      }
+
       setTables({
         capLieu: data.table_capLieu || [],
         coHatNghien1: data.table_coHatNghien1 || [],
@@ -265,7 +295,7 @@ const TaoPhieuBaoCaoSanXuat_XNL = () => {
     } finally {
       setLoading(false);
     }
-  }, [idphieu, safeGetDetail, form, config.signatures]);
+  }, [idphieu, safeGetDetail, form, config.signatures, getUserInfo]);
 
   useEffect(() => {
     initData();
